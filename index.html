@@ -1,0 +1,2710 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gestionnaire de Ligue Precon Commander</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+        body {
+            font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+    <!-- Barre de navigation supérieure -->
+    <header id="league-header" class="hidden sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur">
+        <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 font-extrabold text-sm">
+                    MTG
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h1 id="hdr-league-name" class="text-base sm:text-lg font-extrabold text-white">Ligue Precon Commander</h1>
+                        <span id="hdr-week-badge" class="rounded-full bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-0.5 text-xs font-bold text-indigo-300">Semaine 1</span>
+                        <span id="hdr-budget-badge" class="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-xs font-bold text-emerald-300">Budget : 15.00 $</span>
+                    </div>
+                    <p id="hdr-library-info" class="text-xs text-slate-400 mt-0.5">Chargement...</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <span id="hdr-session-user" class="rounded-xl bg-slate-800/90 border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200"></span>
+                <button id="btn-open-enroll-modal" onclick="openEnrollModal()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs sm:text-sm font-bold text-white shadow-sm transition">
+                    + Inscrire un joueur
+                </button>
+                <button onclick="logoutSession()" class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-200 transition">
+                    Déconnexion
+                </button>
+            </div>
+        </div>
+
+        <!-- Onglets de navigation -->
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 border-t border-slate-800/60">
+            <nav class="flex items-center gap-1 overflow-x-auto py-2 text-xs sm:text-sm font-semibold" aria-label="Navigation principale">
+                <button id="tab-btn-standings" onclick="switchTab('standings')" class="tab-btn rounded-xl px-3.5 py-2 bg-indigo-600 text-white transition whitespace-nowrap">
+                    Classement
+                </button>
+                <button id="tab-btn-players" onclick="switchTab('players')" class="tab-btn rounded-xl px-3.5 py-2 text-slate-300 hover:bg-slate-800/70 transition whitespace-nowrap">
+                    Gestion du deck
+                </button>
+                <button id="tab-btn-pods" onclick="switchTab('pods')" class="tab-btn hidden rounded-xl px-3.5 py-2 text-slate-300 hover:bg-slate-800/70 transition whitespace-nowrap">
+                    Présences & Pods
+                </button>
+                <button id="tab-btn-settings" onclick="switchTab('settings')" class="tab-btn hidden rounded-xl px-3.5 py-2 text-slate-300 hover:bg-slate-800/70 transition whitespace-nowrap">
+                    Paramètres & Données
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Notification non bloquante -->
+    <div id="toast-banner" class="fixed bottom-5 right-5 z-50 hidden max-w-md rounded-xl border border-indigo-500/40 bg-slate-900/95 px-4 py-3 text-xs sm:text-sm font-semibold text-white shadow-2xl"></div>
+
+    <!-- Fenêtre pop-up d'aperçu Scryfall au survol -->
+    <div id="scryfall-card-hover-popup" class="pointer-events-none fixed z-[70] hidden w-[300px] rounded-2xl border border-indigo-500/40 bg-slate-900/95 p-3 shadow-2xl backdrop-blur-sm transition-opacity duration-150">
+        <div id="scryfall-hover-content" class="space-y-2 text-center">
+            <p class="text-xs text-slate-300 py-8">Chargement Scryfall...</p>
+        </div>
+    </div>
+
+    <!-- ÉCRAN DE CONNEXION OU D'INSCRIPTION EN DEUX ONGLETS -->
+    <section id="auth-gate" class="mx-auto flex min-h-screen max-w-2xl flex-col justify-center px-4 py-8 sm:px-6">
+        <div class="mb-6 text-center space-y-1">
+            <p class="text-xs font-bold uppercase tracking-wider text-indigo-400">Ligue Precon Commander</p>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white">Connexion ou Inscription</h1>
+            <p class="text-xs sm:text-sm text-slate-400">Choisis un onglet pour te connecter ou créer ton compte.</p>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/85 p-5 sm:p-6 space-y-5 shadow-2xl">
+            <!-- Barre d'onglets Connexion / Inscription -->
+            <div class="grid grid-cols-2 gap-2 rounded-xl bg-slate-950 p-1.5 border border-slate-800" role="tablist">
+                <button
+                    id="auth-tab-btn-login"
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    onclick="switchAuthTab('login')"
+                    class="rounded-lg bg-indigo-600 px-4 py-2 text-xs sm:text-sm font-bold text-white transition"
+                >
+                    Connexion
+                </button>
+                <button
+                    id="auth-tab-btn-register"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    onclick="switchAuthTab('register')"
+                    class="rounded-lg px-4 py-2 text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition"
+                >
+                    Inscription
+                </button>
+            </div>
+
+            <!-- ONGLET CONNEXION -->
+            <div id="auth-panel-login" class="space-y-4">
+                <div>
+                    <h2 class="text-base font-extrabold text-white">Connexion à ton compte</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Saisis ton nom d'utilisateur et ton mot de passe.</p>
+                </div>
+                <form id="auth-login-form" onsubmit="handleAuthLogin(event)" class="space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="auth-login-username" class="block text-xs text-slate-400 mb-1">Nom d'utilisateur</label>
+                            <input id="auth-login-username" type="text" autocomplete="off" placeholder="Nom d'utilisateur" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                        </div>
+                        <div>
+                            <label for="auth-login-password" class="block text-xs text-slate-400 mb-1">Mot de passe</label>
+                            <input id="auth-login-password" type="password" autocomplete="new-password" placeholder="Mot de passe" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-white transition">
+                        Se connecter
+                    </button>
+                </form>
+            </div>
+
+            <!-- ONGLET INSCRIPTION -->
+            <div id="auth-panel-register" class="hidden space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-extrabold text-white">Créer un compte joueur</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Choisis ton commandant / deck MTGJSON et importe ta decklist.</p>
+                    </div>
+                    <span id="auth-mtgjson-status" class="text-xs text-indigo-300">Chargement MTGJSON...</span>
+                </div>
+
+                <form id="auth-register-form" onsubmit="handleAuthRegister(event)" class="space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="auth-reg-username" class="block text-xs text-slate-400 mb-1">Nom d'utilisateur</label>
+                            <input id="auth-reg-username" type="text" autocomplete="off" placeholder="Nom d'utilisateur" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                        </div>
+                        <div>
+                            <label for="auth-reg-password" class="block text-xs text-slate-400 mb-1">Mot de passe</label>
+                            <input id="auth-reg-password" type="password" autocomplete="new-password" placeholder="Mot de passe" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                        </div>
+                        <div>
+                            <label for="auth-reg-firstname" class="block text-xs text-slate-400 mb-1">Nom</label>
+                            <input id="auth-reg-firstname" type="text" autocomplete="off" placeholder="Nom" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                        </div>
+                        <div>
+                            <label for="auth-reg-lastname" class="block text-xs text-slate-400 mb-1">Nom de famille</label>
+                            <input id="auth-reg-lastname" type="text" autocomplete="off" placeholder="Nom de famille" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="auth-commander-search" class="block text-xs text-slate-400 mb-1">Rechercher un commandant ou un deck (MTGJSON)</label>
+                        <input id="auth-commander-search" type="text" autocomplete="off" oninput="onAuthCommanderSearchInput()" placeholder="Ex : Teval, Sultai Arisen, TDC, 2025..." class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                    </div>
+
+                    <div>
+                        <label for="auth-commander-select" class="block text-xs text-slate-400 mb-1">Liste des commandants et decks</label>
+                        <select id="auth-commander-select" size="5" onchange="onAuthCommanderSelectChange()" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></select>
+                    </div>
+
+                    <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label for="auth-custom-decklist-text" class="text-xs font-bold text-slate-200">Decklist importée dans le profil (modifiable)</label>
+                            <div class="flex items-center gap-2">
+                                <span id="auth-decklist-import-status" class="text-[11px] text-emerald-300"></span>
+                                <button type="button" onclick="resetAuthDecklistToSelectedPrecon()" class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-200">
+                                    Recharger Precon
+                                </button>
+                            </div>
+                        </div>
+                        <textarea id="auth-custom-decklist-text" rows="5" oninput="this.dataset.userEdited='1'" placeholder="1 Nom du Commandant (Commander)&#10;1 Sol Ring&#10;1 Command Tower..." class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 font-mono"></textarea>
+                    </div>
+
+                    <button type="submit" class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-white transition">
+                        S'inscrire
+                    </button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contenu principal -->
+    <main id="league-main-content" class="hidden mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+        <!-- Indicateurs clés (KPIs) -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+                <p class="text-xs font-medium text-slate-400">Joueurs inscrits</p>
+                <p id="kpi-players" class="mt-1 text-2xl font-extrabold text-white">0</p>
+            </div>
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+                <p class="text-xs font-medium text-slate-400">Parties enregistrées</p>
+                <p id="kpi-games" class="mt-1 text-2xl font-extrabold text-amber-300">0</p>
+            </div>
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+                <p class="text-xs font-medium text-slate-400">Budget cumulé / joueur</p>
+                <p id="kpi-budget" class="mt-1 text-2xl font-extrabold text-emerald-300">15.00 $</p>
+            </div>
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+                <p class="text-xs font-medium text-slate-400">Precons au catalogue</p>
+                <p id="kpi-precons" class="mt-1 text-2xl font-extrabold text-indigo-300">0</p>
+            </div>
+        </section>
+
+        <!-- ONGLET 1 : CLASSEMENT -->
+        <section id="tab-standings" class="tab-panel space-y-4">
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-white">Classement général</h2>
+                        <p class="text-xs sm:text-sm text-slate-400">Points cumulés, moyenne par partie, victoires et suivi du budget d'upgrade.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="standings-sort" class="text-xs text-slate-400">Trier par :</label>
+                        <select id="standings-sort" onchange="renderStandings()" class="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs sm:text-sm text-white">
+                            <option value="total_points">Points totaux</option>
+                            <option value="avg_points">Moyenne / partie</option>
+                            <option value="win_rate">% Victoires</option>
+                            <option value="games_played">Parties jouées</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
+                                <th class="py-2.5 px-3">Rang</th>
+                                <th class="py-2.5 px-3">Joueur & Deck</th>
+                                <th class="py-2.5 px-3 text-center">Points</th>
+                                <th class="py-2.5 px-3 text-center">Parties</th>
+                                <th class="py-2.5 px-3">Moy. / partie</th>
+                                <th class="py-2.5 px-3">Budget (Dépensé / Restant)</th>
+                                <th class="py-2.5 px-3 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="standings-tbody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ONGLET 2 : GESTION DU DECK -->
+        <section id="tab-players" class="tab-panel hidden">
+            <div id="player-detail-panel" class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6"></div>
+        </section>
+
+        <!-- ONGLET 3 : PRÉSENCES & PODS -->
+        <section id="tab-pods" class="tab-panel hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div class="lg:col-span-5 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-extrabold text-white">Présences de la soirée</h2>
+                            <p id="attendance-summary" class="text-xs text-emerald-300 font-semibold mt-0.5">0 présent(s)</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="setAllAttendance(true)" class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 text-xs font-semibold text-white">
+                                Tous
+                            </button>
+                            <button onclick="setAllAttendance(false)" class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-300">
+                                Aucun
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="attendance-list" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
+
+                    <div class="pt-2 border-t border-slate-800 flex flex-wrap gap-2">
+                        <button onclick="generatePods(true)" class="flex-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white transition">
+                            Tirage aléatoire (Pods égaux)
+                        </button>
+                        <button onclick="generatePods(false)" class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white transition">
+                            Répartir tels quels
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400">
+                        Dans un pod de <strong>N</strong> joueurs, la 1re place vaut <strong>N pts</strong>, la 2e vaut <strong>N - 1 pts</strong>, etc.
+                    </p>
+                </div>
+
+                <div class="lg:col-span-7 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-extrabold text-white">Pods actifs & pointage</h2>
+                            <p class="text-xs text-slate-400">Ajuste la place de chaque joueur puis valide les résultats.</p>
+                        </div>
+                        <button onclick="addEmptyPod()" class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 text-xs font-semibold text-white">
+                            + Nouveau pod
+                        </button>
+                    </div>
+
+                    <div id="active-pods-container" class="space-y-3"></div>
+
+                    <div class="pt-2 flex justify-end">
+                        <button onclick="submitPodsResults()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition">
+                            Valider les résultats des pods
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5 space-y-3">
+                <h3 class="text-base font-extrabold text-white">Historique des soirées & pods</h3>
+                <div id="match-history-list" class="space-y-3"></div>
+            </div>
+        </section>
+
+        <!-- ONGLET 4 : PARAMÈTRES & DONNÉES -->
+        <section id="tab-settings" class="tab-panel hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
+                    <h2 class="text-base font-extrabold text-white">Paramètres de la ligue & budget</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="sm:col-span-2">
+                            <label for="cfg-league-name" class="block text-xs text-slate-400 mb-1">Nom de la ligue</label>
+                            <input id="cfg-league-name" type="text" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                        </div>
+                        <div>
+                            <label for="cfg-week" class="block text-xs text-slate-400 mb-1">Semaine en cours</label>
+                            <input id="cfg-week" type="number" min="0" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                        </div>
+                        <div>
+                            <label for="cfg-start-budget" class="block text-xs text-slate-400 mb-1">Budget de départ ($)</label>
+                            <input id="cfg-start-budget" type="number" step="0.01" min="0" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="cfg-weekly-budget" class="block text-xs text-slate-400 mb-1">Ajout de budget par semaine ($)</label>
+                            <input id="cfg-weekly-budget" type="number" step="0.01" min="0" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                        </div>
+                    </div>
+                    <button onclick="saveLeagueSettings()" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-xs sm:text-sm font-bold text-white">
+                        Enregistrer les paramètres
+                    </button>
+                </div>
+
+                <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
+                    <h2 class="text-base font-extrabold text-white">Catalogue Precons & Sauvegarde</h2>
+                    <p class="text-xs sm:text-sm text-slate-400">
+                        Télécharge la liste complète des decks Commander préconstruits depuis MTGJSON ou exporte/importe ta sauvegarde JSON.
+                    </p>
+                    <button id="btn-download-precons" onclick="downloadOfficialPrecons()" class="w-full rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 px-4 py-2.5 text-xs sm:text-sm font-bold text-indigo-200 transition">
+                        Télécharger tous les Precons officiels (MTGJSON)
+                    </button>
+
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button onclick="exportLeagueJson()" class="flex-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white">
+                            Exporter JSON
+                        </button>
+                        <label class="flex-1 cursor-pointer rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 px-4 py-2 text-center text-xs sm:text-sm font-semibold text-white">
+                            Importer JSON
+                            <input type="file" accept="application/json" onchange="importLeagueJson(event)" class="hidden" />
+                        </label>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-800">
+                        <button onclick="resetLeagueToZero()" class="w-full rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-800/60 px-4 py-2 text-xs sm:text-sm font-bold text-rose-200">
+                            Réinitialiser la ligue à zéro
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODALE : CONSULTER LA DECKLIST D'UN JOUEUR -->
+    <div id="decklist-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+        <div class="w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div>
+                    <h2 id="decklist-modal-title" class="text-lg font-extrabold text-white">Decklist</h2>
+                    <p id="decklist-modal-subtitle" class="text-xs text-slate-400 mt-0.5"></p>
+                </div>
+                <button onclick="closeDecklistModal()" class="rounded-lg bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-xs font-bold text-slate-300">✕</button>
+            </div>
+            <div id="decklist-modal-body" class="space-y-4 text-xs sm:text-sm"></div>
+            <div class="flex justify-end pt-2 border-t border-slate-800">
+                <button onclick="closeDecklistModal()" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-200">
+                    Fermer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALE : RÉINTÉGRATION DEPUIS LE POOL AVEC SWAP (DECK À 100 CARTES) -->
+    <div id="reintegrate-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+        <div class="w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div>
+                    <h2 class="text-lg font-extrabold text-white">Réintégrer une carte du pool (0.00$)</h2>
+                    <p id="reintegrate-modal-subtitle" class="text-xs text-slate-400 mt-0.5">Choisis une carte de ta decklist à retirer pour garder le deck à 100 cartes.</p>
+                </div>
+                <button onclick="closeReintegrateModal()" class="rounded-lg bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-xs font-bold text-slate-300">✕</button>
+            </div>
+
+            <div class="rounded-xl border border-indigo-500/30 bg-indigo-950/25 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                    <span class="text-slate-400">Carte à réintégrer (IN) :</span>
+                    <strong id="reintegrate-card-in-name" class="text-emerald-300 font-bold ml-1"></strong>
+                </div>
+                <span id="reintegrate-deck-count-badge" class="rounded-md bg-slate-900 border border-slate-700 px-2.5 py-1 font-bold text-indigo-300">Total : 0 / 100 cartes</span>
+            </div>
+
+            <div>
+                <label for="reintegrate-deck-search" class="block text-xs text-slate-400 mb-1">Rechercher une carte dans la decklist à retirer (OUT)</label>
+                <input id="reintegrate-deck-search" type="text" autocomplete="off" oninput="renderReintegrateDeckCandidates()" placeholder="Filtrer par nom de carte..." class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+            </div>
+
+            <div id="reintegrate-deck-candidates" class="space-y-1.5 max-h-60 overflow-y-auto pr-1"></div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <button type="button" onclick="closeReintegrateModal()" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-300">
+                    Annuler
+                </button>
+                <button type="button" onclick="confirmReintegrateSwap()" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-xs sm:text-sm font-bold text-white">
+                    Confirmer le swap (0.00$)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALE : INSCRIRE UN JOUEUR -->
+    <div id="enroll-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+        <div class="w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h2 class="text-lg font-extrabold text-white">Inscrire un nouveau joueur</h2>
+                <button onclick="closeEnrollModal()" class="rounded-lg bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-xs font-bold text-slate-300">✕</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label for="enroll-player-name" class="block text-xs text-slate-400 mb-1">Nom du joueur</label>
+                    <input id="enroll-player-name" type="text" placeholder="Ex : Marc-Antoine" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                </div>
+                <div>
+                    <label for="enroll-custom-deck" class="block text-xs text-slate-400 mb-1">Nom personnalisé du deck</label>
+                    <input id="enroll-custom-deck" type="text" placeholder="Rempli automatiquement au clic" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                </div>
+            </div>
+
+            <div>
+                <label for="enroll-precon-search" class="block text-xs text-slate-400 mb-1">Rechercher un Precon officiel</label>
+                <input id="enroll-precon-search" type="text" oninput="renderEnrollPreconList()" placeholder="Ex : Sultai Arisen, Abzan Armor, Commander..." class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+            </div>
+
+            <div id="enroll-precon-results" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <button onclick="closeEnrollModal()" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-300">
+                    Annuler
+                </button>
+                <button onclick="confirmEnrollPlayer()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-bold text-white">
+                    Confirmer l'inscription
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = "mtg_precon_league_v4_state";
+        const PRECON_LIB_KEY = "mtg_precon_league_v4_library";
+        const MTGJSON_DECK_LIST_URL = "https://mtgjson.com/api/v5/DeckList.json";
+        const MTGJSON_DECK_DETAIL_BASE = "https://mtgjson.com/api/v5/decks/";
+        const SCRYFALL_AUTOCOMPLETE_URL = "https://api.scryfall.com/cards/autocomplete";
+        const SCRYFALL_NAMED_URL = "https://api.scryfall.com/cards/named";
+        const ADMIN_ACCOUNT = {
+            id: "admin_organizer",
+            username: "admin",
+            password: "admin",
+            name: "Administrateur",
+            isAdmin: true
+        };
+
+        const DEFAULT_PRECONS = [
+            { id: "TDC_SULTAI_ARISEN", code: "TDC_SULTAI_ARISEN", name: "Sultai Arisen", setCode: "TDC", commander: "Teval, the Balanced Scale", releaseDate: "2025-04-11" },
+            { id: "TDC_ABZAN_ARMOR", code: "TDC_ABZAN_ARMOR", name: "Abzan Armor", setCode: "TDC", commander: "Feloth the Dawnbringer", releaseDate: "2025-04-11" },
+            { id: "TDC_JESKAI_STRIKER", code: "TDC_JESKAI_STRIKER", name: "Jeskai Striker", setCode: "TDC", commander: "Shiko and Narset, Unified", releaseDate: "2025-04-11" },
+            { id: "TDC_MARDU_SURGE", code: "TDC_MARDU_SURGE", name: "Mardu Surge", setCode: "TDC", commander: "Zurgo, Thunder's Decree", releaseDate: "2025-04-11" },
+            { id: "TDC_TEMUR_ROAR", code: "TDC_TEMUR_ROAR", name: "Temur Roar", setCode: "TDC", commander: "Eshki, Temur's Roar", releaseDate: "2025-04-11" },
+            { id: "BLC_SQUIRRELED_AWAY", code: "BLC_SQUIRRELED_AWAY", name: "Squirreled Away", setCode: "BLC", commander: "Hazel of the Rootbloom", releaseDate: "2024-08-02" },
+            { id: "BLC_ANIMATED_ARMY", code: "BLC_ANIMATED_ARMY", name: "Animated Army", setCode: "BLC", commander: "Bello, Bard of the Brambles", releaseDate: "2024-08-02" },
+            { id: "MKC_REVENANT_RECON", code: "MKC_REVENANT_RECON", name: "Revenant Recon", setCode: "MKC", commander: "Mirko, Obsessive Theorist", releaseDate: "2024-02-09" },
+            { id: "LTC_RIDERS_OF_ROHAN", code: "LTC_RIDERS_OF_ROHAN", name: "Riders of Rohan", setCode: "LTC", commander: "Éowyn, Shieldmaiden", releaseDate: "2023-06-23" },
+            { id: "CMM_SLIVER_SWARM", code: "CMM_SLIVER_SWARM", name: "Sliver Swarm", setCode: "CMM", commander: "The First Sliver", releaseDate: "2023-08-04" }
+        ];
+
+        const deckDetailCache = new Map();
+        const scryfallCardCache = new Map();
+        let scryfallAutocompleteTimer = null;
+        let activeSwapValidation = null;
+
+        function createZeroState() {
+            return {
+                leagueName: "Ligue Precon Commander",
+                currentWeek: 1,
+                startingBudget: 15.0,
+                weeklyBudget: 15.0,
+                pointsScale: { first: 4, second: 3, third: 2, fourth: 1 },
+                players: [],
+                matches: [],
+                activePods: []
+            };
+        }
+
+        function loadPreconLibrary() {
+            try {
+                const raw = localStorage.getItem(PRECON_LIB_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        return parsed.map((p, idx) => ({
+                            ...p,
+                            id: String(p.id || p.code || `PRECON_${idx}`)
+                        }));
+                    }
+                }
+            } catch (_) {}
+            return DEFAULT_PRECONS.map(p => ({ ...p }));
+        }
+
+        function savePreconLibrary(lib) {
+            try {
+                localStorage.setItem(PRECON_LIB_KEY, JSON.stringify(lib));
+            } catch (_) {}
+        }
+
+        function normalizeSearchText(str) {
+            return String(str || "")
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/[’']/g, "'")
+                .toLowerCase()
+                .trim();
+        }
+
+        function parseDecklistText(rawText, fallbackCommander = "", fallbackDeckName = "Deck Commander") {
+            const lines = String(rawText || "").split(/\r?\n/);
+            const cards = [];
+            let commander = String(fallbackCommander || "").trim();
+
+            for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (!line || /^#/.test(line) || /^\/\/\s*(deck|main|sideboard)/i.test(line)) continue;
+                const isCmdLine = /^commander\s*[:\-–]\s*/i.test(line) || /\(commander\)\s*$/i.test(line);
+                let cleaned = line
+                    .replace(/^commander\s*[:\-–]\s*/i, "")
+                    .replace(/\(commander\)\s*$/i, "")
+                    .trim();
+
+                const match = cleaned.match(/^(\d+)\s*[xX]?\s+(.+)$/);
+                let count = 1;
+                let cardName = cleaned;
+                if (match) {
+                    count = Math.max(1, parseInt(match[1], 10) || 1);
+                    cardName = match[2].trim();
+                }
+                cardName = cardName.replace(/\s*\([A-Z0-9]{2,6}\)\s*[0-9a-zA-Z-]*\s*$/, "").trim();
+                if (!cardName) continue;
+
+                if (isCmdLine && !commander) {
+                    commander = cardName;
+                }
+                cards.push({
+                    name: cardName,
+                    count,
+                    isCommander: isCmdLine,
+                    addedAsUpgrade: false
+                });
+            }
+
+            if (commander && !cards.some(c => normalizeSearchText(c.name) === normalizeSearchText(commander))) {
+                cards.unshift({
+                    name: commander,
+                    count: 1,
+                    isCommander: true,
+                    addedAsUpgrade: false
+                });
+            } else if (commander) {
+                cards.forEach(c => {
+                    if (normalizeSearchText(c.name) === normalizeSearchText(commander)) {
+                        c.isCommander = true;
+                    }
+                });
+            }
+
+            return {
+                source: fallbackDeckName,
+                commander,
+                cards
+            };
+        }
+
+        function formatDecklistToText(decklist) {
+            if (!decklist || !Array.isArray(decklist.cards)) return "";
+            return decklist.cards
+                .map(c => `${Number(c.count) || 1} ${c.name}${c.isCommander ? " (Commander)" : ""}`)
+                .join("\n");
+        }
+
+        function ensurePlayerDecklist(player) {
+            if (!player) return { source: "Deck", commander: "", cards: [] };
+            if (player.decklist && Array.isArray(player.decklist.cards) && player.decklist.cards.length > 0) {
+                return player.decklist;
+            }
+            const cmd = player.commander || "";
+            const cards = [];
+            if (cmd && cmd.toLowerCase() !== "non précisé") {
+                cards.push({ name: cmd, count: 1, isCommander: true, addedAsUpgrade: false });
+            }
+            (Array.isArray(player.upgrades) ? player.upgrades : []).forEach(u => {
+                if (u.cardIn) {
+                    cards.push({ name: u.cardIn, count: 1, isCommander: false, addedAsUpgrade: true });
+                }
+            });
+            if (cards.length === 0) {
+                cards.push({ name: "Sol Ring", count: 1, isCommander: false, addedAsUpgrade: false });
+                cards.push({ name: "Command Tower", count: 1, isCommander: false, addedAsUpgrade: false });
+            }
+            player.decklist = {
+                source: player.deckName || player.preconName || "Deck Commander",
+                commander: cmd,
+                cards
+            };
+            return player.decklist;
+        }
+
+        function addCardToPlayerDecklist(player, cardName, addedAsUpgrade = false) {
+            const dl = ensurePlayerDecklist(player);
+            const norm = normalizeSearchText(cardName);
+            const existing = dl.cards.find(c => normalizeSearchText(c.name) === norm);
+            if (existing) {
+                existing.count = (Number(existing.count) || 1) + 1;
+                if (addedAsUpgrade) existing.addedAsUpgrade = true;
+            } else {
+                dl.cards.push({
+                    name: cardName,
+                    count: 1,
+                    isCommander: false,
+                    addedAsUpgrade: Boolean(addedAsUpgrade)
+                });
+            }
+        }
+
+        function removeCardFromPlayerDecklist(player, cardName) {
+            const dl = ensurePlayerDecklist(player);
+            const norm = normalizeSearchText(cardName);
+            const idx = dl.cards.findIndex(c => normalizeSearchText(c.name) === norm);
+            if (idx === -1) return;
+            const currentCount = Number(dl.cards[idx].count) || 1;
+            if (currentCount > 1) {
+                dl.cards[idx].count = currentCount - 1;
+            } else {
+                dl.cards.splice(idx, 1);
+            }
+        }
+
+        async function fetchScryfallCardInfo(cardName) {
+            const clean = String(cardName || "").trim();
+            if (!clean) return null;
+            const key = normalizeSearchText(clean);
+            if (scryfallCardCache.has(key)) {
+                return scryfallCardCache.get(key);
+            }
+            try {
+                let resp = await fetch(`${SCRYFALL_NAMED_URL}?exact=${encodeURIComponent(clean)}`);
+                if (!resp.ok) {
+                    resp = await fetch(`${SCRYFALL_NAMED_URL}?fuzzy=${encodeURIComponent(clean)}`);
+                }
+                if (!resp.ok) return null;
+                const data = await resp.json();
+                const imageUrl = data.image_uris?.normal
+                    || data.image_uris?.large
+                    || data.card_faces?.[0]?.image_uris?.normal
+                    || data.card_faces?.[0]?.image_uris?.large
+                    || "";
+                const info = {
+                    name: data.name || clean,
+                    imageUrl,
+                    typeLine: data.type_line || "",
+                    commanderLegal: data.legalities?.commander === "legal",
+                    colorIdentity: Array.isArray(data.color_identity) ? data.color_identity : []
+                };
+                scryfallCardCache.set(key, info);
+                return info;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        let scryfallHoverHideTimer = null;
+        let currentHoverCardKey = "";
+
+        function positionScryfallHoverPopup(clientX, clientY) {
+            const popup = document.getElementById("scryfall-card-hover-popup");
+            if (!popup) return;
+            const pad = 16;
+            const popW = popup.offsetWidth || 300;
+            const popH = popup.offsetHeight || 425;
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+
+            let left = (Number(clientX) || 0) + pad;
+            let top = (Number(clientY) || 0) - Math.round(popH * 0.35);
+
+            if (left + popW > vw - 12) {
+                left = Math.max(12, (Number(clientX) || 0) - popW - pad);
+            }
+            if (top + popH > vh - 12) {
+                top = vh - popH - 12;
+            }
+            if (top < 12) {
+                top = 12;
+            }
+
+            popup.style.left = `${left}px`;
+            popup.style.top = `${top}px`;
+        }
+
+        function moveScryfallHoverPopup(event) {
+            const popup = document.getElementById("scryfall-card-hover-popup");
+            if (!popup || popup.classList.contains("hidden")) return;
+            positionScryfallHoverPopup(event.clientX, event.clientY);
+        }
+
+        async function showScryfallCardHover(event, cardName) {
+            clearTimeout(scryfallHoverHideTimer);
+            const cleanName = String(cardName || "").trim();
+            if (!cleanName) return;
+
+            const popup = document.getElementById("scryfall-card-hover-popup");
+            const contentEl = document.getElementById("scryfall-hover-content");
+            if (!popup || !contentEl) return;
+
+            const key = normalizeSearchText(cleanName);
+            currentHoverCardKey = key;
+
+            popup.classList.remove("hidden");
+            if (!scryfallCardCache.has(key)) {
+                contentEl.innerHTML = `<p class="text-xs text-slate-300 py-8">Chargement « ${escapeHtml(cleanName)} »...</p>`;
+            }
+            positionScryfallHoverPopup(event.clientX, event.clientY);
+
+            const info = await fetchScryfallCardInfo(cleanName);
+            if (currentHoverCardKey !== key || popup.classList.contains("hidden")) return;
+
+            if (info && info.imageUrl) {
+                contentEl.innerHTML = `
+                    <img src="${escapeHtml(info.imageUrl)}" alt="${escapeHtml(info.name)}" class="w-full h-auto rounded-xl shadow-lg" />
+                    <div class="px-1 pt-1 text-left">
+                        <p class="text-xs font-bold text-white truncate">${escapeHtml(info.name)}</p>
+                        ${info.typeLine ? `<p class="text-[11px] text-slate-400 truncate">${escapeHtml(info.typeLine)}</p>` : ""}
+                    </div>
+                `;
+            } else {
+                contentEl.innerHTML = `
+                    <div class="py-6 px-2 space-y-1">
+                        <p class="text-xs font-bold text-white">${escapeHtml(info?.name || cleanName)}</p>
+                        <p class="text-[11px] text-slate-400">Aperçu visuel indisponible sur Scryfall.</p>
+                    </div>
+                `;
+            }
+            positionScryfallHoverPopup(event.clientX, event.clientY);
+        }
+
+        function hideScryfallCardHover() {
+            clearTimeout(scryfallHoverHideTimer);
+            scryfallHoverHideTimer = setTimeout(() => {
+                currentHoverCardKey = "";
+                const popup = document.getElementById("scryfall-card-hover-popup");
+                if (popup) popup.classList.add("hidden");
+            }, 80);
+        }
+
+        async function getCommanderColorIdentity(commanderStr) {
+            const raw = String(commanderStr || "").trim();
+            if (!raw || normalizeSearchText(raw) === "non precise") {
+                return { known: false, colors: [] };
+            }
+            const parts = raw.split(/\s*\/\s*|\s*&\s*/).map(s => s.trim()).filter(Boolean);
+            const combinedColors = new Set();
+            let anyResolved = false;
+
+            for (const part of parts) {
+                const info = await fetchScryfallCardInfo(part);
+                if (info && Array.isArray(info.colorIdentity)) {
+                    anyResolved = true;
+                    info.colorIdentity.forEach(c => combinedColors.add(c));
+                }
+            }
+            return { known: anyResolved, colors: Array.from(combinedColors) };
+        }
+
+        function setSwapValidationBadge(status, message) {
+            const el = document.getElementById("swap-scryfall-validation");
+            if (!el) return;
+            if (!message) {
+                el.className = "hidden text-xs rounded-lg px-3 py-2 border";
+                el.textContent = "";
+                return;
+            }
+            if (status === "valid") {
+                el.className = "text-xs rounded-lg px-3 py-2 border border-emerald-500/40 bg-emerald-950/35 text-emerald-200 font-semibold";
+            } else if (status === "checking") {
+                el.className = "text-xs rounded-lg px-3 py-2 border border-indigo-500/40 bg-indigo-950/35 text-indigo-200 font-semibold";
+            } else {
+                el.className = "text-xs rounded-lg px-3 py-2 border border-rose-500/40 bg-rose-950/40 text-rose-200 font-semibold";
+            }
+            el.textContent = message;
+        }
+
+        async function validateSwapCardWithScryfall(playerId, explicitName = "") {
+            const inputEl = document.getElementById("up-card-in");
+            const listEl = document.getElementById("up-scryfall-suggestions");
+            const cardName = (explicitName || inputEl?.value || "").trim();
+
+            if (!cardName) {
+                activeSwapValidation = null;
+                setSwapValidationBadge("", "");
+                if (listEl) listEl.classList.add("hidden");
+                return null;
+            }
+
+            const player = state.players.find(p => p.id === playerId);
+            setSwapValidationBadge("checking", "Vérification Commander et identité couleur sur Scryfall...");
+
+            const cardInfo = await fetchScryfallCardInfo(cardName);
+            if (!cardInfo) {
+                const res = {
+                    ok: false,
+                    canonicalName: cardName,
+                    reason: `Carte « ${cardName} » introuvable sur Scryfall.`
+                };
+                activeSwapValidation = res;
+                setSwapValidationBadge("error", `✕ ${res.reason}`);
+                return res;
+            }
+
+            if (inputEl && !explicitName && normalizeSearchText(inputEl.value) === normalizeSearchText(cardName)) {
+                inputEl.value = cardInfo.name;
+            }
+
+            if (!cardInfo.commanderLegal) {
+                const res = {
+                    ok: false,
+                    canonicalName: cardInfo.name,
+                    reason: `${cardInfo.name} n'est pas légale en Commander.`
+                };
+                activeSwapValidation = res;
+                setSwapValidationBadge("error", `✕ ${res.reason}`);
+                return res;
+            }
+
+            const cmdIdentity = await getCommanderColorIdentity(player?.commander || "");
+            if (cmdIdentity.known) {
+                const allowedSet = new Set(cmdIdentity.colors);
+                const forbidden = cardInfo.colorIdentity.filter(c => !allowedSet.has(c));
+                if (forbidden.length > 0) {
+                    const cmdColorsLabel = cmdIdentity.colors.length ? cmdIdentity.colors.join("") : "Incolore (C)";
+                    const cardColorsLabel = cardInfo.colorIdentity.join("");
+                    const res = {
+                        ok: false,
+                        canonicalName: cardInfo.name,
+                        reason: `Identité couleur incompatible (${cardColorsLabel}) avec le commandant (${cmdColorsLabel}).`
+                    };
+                    activeSwapValidation = res;
+                    setSwapValidationBadge("error", `✕ ${res.reason}`);
+                    return res;
+                }
+            }
+
+            const cmdColorsDisplay = cmdIdentity.known
+                ? (cmdIdentity.colors.length ? cmdIdentity.colors.join("") : "Incolore")
+                : "Non vérifiée";
+            const cardColorsDisplay = cardInfo.colorIdentity.length ? cardInfo.colorIdentity.join("") : "Incolore";
+
+            const res = {
+                ok: true,
+                canonicalName: cardInfo.name,
+                reason: `Légale Commander • Identité : ${cardColorsDisplay} (Commandant : ${cmdColorsDisplay})`
+            };
+            activeSwapValidation = res;
+            setSwapValidationBadge("valid", `✓ ${res.reason}`);
+            return res;
+        }
+
+        function onSwapCardInInput(playerId) {
+            activeSwapValidation = null;
+            const inputEl = document.getElementById("up-card-in");
+            const listEl = document.getElementById("up-scryfall-suggestions");
+            const query = (inputEl?.value || "").trim();
+
+            clearTimeout(scryfallAutocompleteTimer);
+            if (query.length < 2) {
+                if (listEl) {
+                    listEl.innerHTML = "";
+                    listEl.classList.add("hidden");
+                }
+                setSwapValidationBadge("", "");
+                return;
+            }
+
+            scryfallAutocompleteTimer = setTimeout(async () => {
+                try {
+                    const resp = await fetch(`${SCRYFALL_AUTOCOMPLETE_URL}?q=${encodeURIComponent(query)}`);
+                    if (!resp.ok) return;
+                    const json = await resp.json();
+                    const names = Array.isArray(json?.data) ? json.data.slice(0, 8) : [];
+                    if (!listEl) return;
+                    if (names.length === 0) {
+                        listEl.classList.add("hidden");
+                        return;
+                    }
+                    listEl.innerHTML = names.map(n => `
+                        <button type="button" onclick="selectScryfallSuggestion('${escapeJs(playerId)}', '${escapeJs(n)}')" class="w-full text-left px-3 py-2 text-xs text-slate-100 hover:bg-indigo-600/30 border-b border-slate-800 last:border-b-0 transition">
+                            ${escapeHtml(n)}
+                        </button>
+                    `).join("");
+                    listEl.classList.remove("hidden");
+                } catch (_) {}
+            }, 220);
+        }
+
+        function selectScryfallSuggestion(playerId, cardName) {
+            const inputEl = document.getElementById("up-card-in");
+            const listEl = document.getElementById("up-scryfall-suggestions");
+            if (inputEl) inputEl.value = cardName;
+            if (listEl) listEl.classList.add("hidden");
+            validateSwapCardWithScryfall(playerId, cardName);
+        }
+
+        function searchCardOnFaceToFace() {
+            const cardName = (document.getElementById("up-card-in")?.value || "").trim();
+            if (!cardName) {
+                showToast("Entre d'abord le nom de la carte ajoutée.");
+                return;
+            }
+            const url = `https://www.facetofacegames.com/search/?q=${encodeURIComponent(cardName)}`;
+            window.open(url, "_blank", "noopener,noreferrer");
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return createZeroState();
+                const parsed = JSON.parse(raw);
+                return {
+                    ...createZeroState(),
+                    ...parsed,
+                    pointsScale: { ...createZeroState().pointsScale, ...(parsed.pointsScale || {}) },
+                    players: Array.isArray(parsed.players) ? parsed.players : [],
+                    matches: Array.isArray(parsed.matches) ? parsed.matches : [],
+                    activePods: Array.isArray(parsed.activePods) ? parsed.activePods : []
+                };
+            } catch (_) {
+                return createZeroState();
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (_) {}
+        }
+
+        let preconLibrary = loadPreconLibrary();
+        let state = loadState();
+        let selectedEnrollPreconCode = preconLibrary[0]?.id || "";
+        let selectedPlayerId = state.players[0]?.id || null;
+        let currentSessionUser = null;
+        let selectedAuthCommanderKey = "";
+        let activeAuthTab = "login";
+        let toastTimer = null;
+        let pendingReintegrateContext = { playerId: null, benchId: null, cardIn: "", selectedOutCard: "" };
+
+        function switchAuthTab(tabName) {
+            activeAuthTab = tabName === "register" ? "register" : "login";
+            const loginBtn = document.getElementById("auth-tab-btn-login");
+            const regBtn = document.getElementById("auth-tab-btn-register");
+            const loginPanel = document.getElementById("auth-panel-login");
+            const regPanel = document.getElementById("auth-panel-register");
+
+            const isReg = activeAuthTab === "register";
+            if (loginBtn) {
+                loginBtn.setAttribute("aria-selected", String(!isReg));
+                loginBtn.className = isReg
+                    ? "rounded-lg px-4 py-2 text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition"
+                    : "rounded-lg bg-indigo-600 px-4 py-2 text-xs sm:text-sm font-bold text-white transition";
+            }
+            if (regBtn) {
+                regBtn.setAttribute("aria-selected", String(isReg));
+                regBtn.className = isReg
+                    ? "rounded-lg bg-emerald-600 px-4 py-2 text-xs sm:text-sm font-bold text-white transition"
+                    : "rounded-lg px-4 py-2 text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition";
+            }
+            if (loginPanel) loginPanel.classList.toggle("hidden", isReg);
+            if (regPanel) regPanel.classList.toggle("hidden", !isReg);
+            if (isReg) {
+                renderAuthCommanderList();
+                hydrateSelectedAuthDecklist();
+            }
+        }
+
+        function resolveCommanderLabel(entry) {
+            if (!entry) return "";
+            const deckName = String(entry.name || "").trim();
+            const rawCmd = String(entry.commander || "").trim();
+            if (!rawCmd || normalizeSearchText(rawCmd) === normalizeSearchText(deckName)) {
+                return "";
+            }
+            return rawCmd;
+        }
+
+        function scorePreconMatch(entry, tokens) {
+            if (!tokens || tokens.length === 0) {
+                const dateNum = Date.parse(entry.releaseDate || "") || 0;
+                return dateNum / 1e12;
+            }
+            const cmd = normalizeSearchText(resolveCommanderLabel(entry));
+            const name = normalizeSearchText(entry.name || "");
+            const code = normalizeSearchText(entry.setCode || entry.code || "");
+            const combined = `${cmd} ${name} ${code}`;
+            let score = 0;
+
+            for (const tok of tokens) {
+                if (!combined.includes(tok)) return -1;
+                if (cmd === tok || name === tok) score += 100;
+                else if (cmd.startsWith(tok) || name.startsWith(tok)) score += 50;
+                else if (code === tok) score += 35;
+                else score += 15;
+            }
+            return score;
+        }
+
+        function renderAuthCommanderList() {
+            const selectEl = document.getElementById("auth-commander-select");
+            const searchEl = document.getElementById("auth-commander-search");
+            if (!selectEl) return;
+
+            const rawQuery = normalizeSearchText(searchEl?.value || "");
+            const tokens = rawQuery ? rawQuery.split(/\s+/).filter(Boolean) : [];
+
+            const scored = preconLibrary
+                .map(p => ({ item: p, score: scorePreconMatch(p, tokens) }))
+                .filter(x => x.score >= 0)
+                .sort((a, b) => b.score - a.score)
+                .map(x => x.item);
+
+            if (scored.length === 0) {
+                selectEl.innerHTML = `<option value="">Aucun commandant ou deck trouvé</option>`;
+                return;
+            }
+
+            if (!scored.some(p => p.id === selectedAuthCommanderKey)) {
+                selectedAuthCommanderKey = scored[0].id;
+            }
+
+            selectEl.innerHTML = scored.slice(0, 120).map(p => {
+                const cmd = resolveCommanderLabel(p);
+                const meta = [p.setCode, p.releaseDate ? p.releaseDate.slice(0, 4) : ""].filter(Boolean).join(" • ");
+                const label = cmd
+                    ? `${cmd} — ${p.name}${meta ? ` (${meta})` : ""}`
+                    : `${p.name}${meta ? ` (${meta})` : ""}`;
+                return `<option value="${escapeHtml(p.id)}" ${p.id === selectedAuthCommanderKey ? "selected" : ""}>${escapeHtml(label)}</option>`;
+            }).join("");
+        }
+
+        async function hydrateSelectedAuthDecklist(forceOverwrite = false) {
+            const textarea = document.getElementById("auth-custom-decklist-text");
+            const statusEl = document.getElementById("auth-decklist-import-status");
+            if (!textarea) return;
+            if (!forceOverwrite && textarea.dataset.userEdited === "1" && textarea.value.trim()) {
+                return;
+            }
+
+            const chosen = preconLibrary.find(p => p.id === selectedAuthCommanderKey) || preconLibrary[0];
+            if (!chosen) return;
+
+            const cmdName = resolveCommanderLabel(chosen) || chosen.name;
+            const fileName = chosen.fileName || (chosen.code && chosen.code.endsWith(".json") ? chosen.code : "");
+
+            if (statusEl) statusEl.textContent = "Importation de la decklist...";
+
+            if (fileName) {
+                if (deckDetailCache.has(fileName)) {
+                    const cached = deckDetailCache.get(fileName);
+                    textarea.value = formatDecklistToText(cached);
+                    textarea.dataset.userEdited = "0";
+                    if (statusEl) statusEl.textContent = `${cached.cards.length} cartes importées`;
+                    return;
+                }
+                try {
+                    const resp = await fetch(`${MTGJSON_DECK_DETAIL_BASE}${encodeURIComponent(fileName)}.json`);
+                    if (resp.ok) {
+                        const json = await resp.json();
+                        const deckObj = json?.data || json;
+                        const cards = [];
+                        if (Array.isArray(deckObj.commander)) {
+                            deckObj.commander.forEach(c => {
+                                if (c?.name) cards.push({ name: c.name, count: c.count || 1, isCommander: true });
+                            });
+                        }
+                        if (Array.isArray(deckObj.mainBoard)) {
+                            deckObj.mainBoard.forEach(c => {
+                                if (c?.name) {
+                                    cards.push({
+                                        name: c.name,
+                                        count: c.count || 1,
+                                        isCommander: Boolean(c.isCommander)
+                                    });
+                                }
+                            });
+                        }
+                        if (cards.length > 0) {
+                            const parsed = { source: chosen.name, commander: cmdName, cards };
+                            deckDetailCache.set(fileName, parsed);
+                            textarea.value = formatDecklistToText(parsed);
+                            textarea.dataset.userEdited = "0";
+                            if (statusEl) statusEl.textContent = `${cards.length} entrées MTGJSON importées`;
+                            return;
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            const fallback = parseDecklistText(
+                `${cmdName} (Commander)\nSol Ring\nCommand Tower\nArcane Signet\nSwords to Plowshares\nCultivate`,
+                cmdName,
+                chosen.name
+            );
+            textarea.value = formatDecklistToText(fallback);
+            textarea.dataset.userEdited = "0";
+            if (statusEl) statusEl.textContent = "Decklist de base préparée";
+        }
+
+        function onAuthCommanderSearchInput() {
+            renderAuthCommanderList();
+            hydrateSelectedAuthDecklist(false);
+        }
+
+        function onAuthCommanderSelectChange() {
+            const selectEl = document.getElementById("auth-commander-select");
+            if (!selectEl) return;
+            const val = selectEl.value;
+            if (!val) return;
+            selectedAuthCommanderKey = val;
+            hydrateSelectedAuthDecklist(true);
+        }
+
+        function resetAuthDecklistToSelectedPrecon() {
+            hydrateSelectedAuthDecklist(true);
+        }
+
+        function clearAuthFields() {
+            const ids = [
+                "auth-login-username",
+                "auth-login-password",
+                "auth-reg-username",
+                "auth-reg-password",
+                "auth-reg-firstname",
+                "auth-reg-lastname",
+                "auth-commander-search",
+                "auth-custom-decklist-text"
+            ];
+            ids.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.value = "";
+                    if (el.dataset) delete el.dataset.userEdited;
+                }
+            });
+            selectedAuthCommanderKey = preconLibrary[0]?.id || "";
+            switchAuthTab("login");
+            renderAuthCommanderList();
+        }
+
+        function isCommanderPreconDeck(deckObj) {
+            if (!deckObj || typeof deckObj !== "object") return false;
+            const t = normalizeSearchText(deckObj.type || "");
+            if (!t.includes("commander")) return false;
+            if (/brawl|standard|pioneer|modern|draft|jumpstart|bundle|booster|collector/.test(t)) return false;
+            return true;
+        }
+
+        function extractCommanderFromDeck(deckObj) {
+            if (!deckObj || typeof deckObj !== "object") return "";
+            const directList = [];
+            const addCmd = (val) => {
+                if (!val) return;
+                if (Array.isArray(val)) {
+                    val.forEach(item => {
+                        if (typeof item === "string") {
+                            if (item.trim()) directList.push(item.trim());
+                        } else if (item && typeof item === "object" && item.name) {
+                            directList.push(String(item.name).trim());
+                        }
+                    });
+                } else if (typeof val === "string") {
+                    val.split(/[,&]+/).forEach(part => {
+                        if (part.trim()) directList.push(part.trim());
+                    });
+                } else if (typeof val === "object" && val.name) {
+                    directList.push(String(val.name).trim());
+                }
+            };
+            addCmd(deckObj.commander);
+            addCmd(deckObj.commanders);
+            addCmd(deckObj.displayCommander);
+
+            if (directList.length === 0 && Array.isArray(deckObj.cards)) {
+                deckObj.cards.forEach(c => {
+                    if (c && (String(c.side || "").toLowerCase() === "commander" || c.isCommander === true) && c.name) {
+                        directList.push(String(c.name).trim());
+                    }
+                });
+            }
+            return Array.from(new Set(directList)).join(" / ");
+        }
+
+        async function loadMtgjsonCommanders(showFeedback = false) {
+            const statusEl = document.getElementById("auth-mtgjson-status");
+            if (statusEl) statusEl.textContent = "Chargement des commandants depuis MTGJSON...";
+            try {
+                const resp = await fetch(MTGJSON_DECK_LIST_URL);
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const json = await resp.json();
+                const rawDecks = Array.isArray(json?.data) ? json.data : [];
+                const commanderDecks = rawDecks
+                    .filter(d => isCommanderPreconDeck(d))
+                    .map((d, idx) => {
+                        const deckName = String(d.name || d.fileName || `Deck ${idx + 1}`).trim();
+                        const cmdName = extractCommanderFromDeck(d);
+                        const uniqueId = String(d.fileName || `${d.code || "CMD"}_${idx}`);
+                        return {
+                            id: uniqueId,
+                            code: uniqueId,
+                            fileName: String(d.fileName || ""),
+                            name: deckName,
+                            setCode: String(d.code || ""),
+                            commander: cmdName && normalizeSearchText(cmdName) !== normalizeSearchText(deckName) ? cmdName : "",
+                            releaseDate: String(d.releaseDate || "")
+                        };
+                    });
+
+                if (commanderDecks.length > 0) {
+                    preconLibrary = commanderDecks;
+                    savePreconLibrary(preconLibrary);
+                    selectedEnrollPreconCode = preconLibrary[0].id;
+                    selectedAuthCommanderKey = preconLibrary[0].id;
+                    renderAuthCommanderList();
+                    hydrateSelectedAuthDecklist(false);
+                    renderKpis();
+                    if (statusEl) statusEl.textContent = `${commanderDecks.length} decks MTGJSON chargés`;
+                    if (showFeedback) showToast(`${commanderDecks.length} decks MTGJSON chargés.`);
+                } else {
+                    renderAuthCommanderList();
+                    if (statusEl) statusEl.textContent = `Catalogue local (${preconLibrary.length} decks)`;
+                }
+            } catch (_) {
+                renderAuthCommanderList();
+                if (statusEl) statusEl.textContent = `Catalogue local (${preconLibrary.length} decks)`;
+            }
+        }
+
+        function isCurrentUserAdmin() {
+            return Boolean(currentSessionUser && currentSessionUser.isAdmin);
+        }
+
+        function canModifyPlayerDeck(playerId) {
+            if (!currentSessionUser || !playerId) return false;
+            return String(currentSessionUser.id) === String(playerId);
+        }
+
+        function sanitizeNonAdminPlayers(list) {
+            if (!Array.isArray(list)) return [];
+            return list.filter(p => {
+                if (!p) return false;
+                const uname = String(p.username || "").trim().toLowerCase();
+                return !p.isAdmin && uname !== "admin";
+            });
+        }
+
+        function applyAdminAccessControl() {
+            const admin = isCurrentUserAdmin();
+            const podsBtn = document.getElementById("tab-btn-pods");
+            const settingsBtn = document.getElementById("tab-btn-settings");
+            const podsPanel = document.getElementById("tab-pods");
+            const settingsPanel = document.getElementById("tab-settings");
+            const enrollBtn = document.getElementById("btn-open-enroll-modal");
+
+            if (enrollBtn) enrollBtn.classList.toggle("hidden", !admin);
+            if (podsBtn) podsBtn.classList.toggle("hidden", !admin);
+            if (settingsBtn) settingsBtn.classList.toggle("hidden", !admin);
+
+            if (!admin) {
+                if (podsPanel) podsPanel.classList.add("hidden");
+                if (settingsPanel) settingsPanel.classList.add("hidden");
+                const isPodsVisible = podsPanel && !podsPanel.classList.contains("hidden");
+                const isSettingsVisible = settingsPanel && !settingsPanel.classList.contains("hidden");
+                if (isPodsVisible || isSettingsVisible) {
+                    switchTab("standings");
+                }
+            }
+        }
+
+        function applySessionVisibility() {
+            const gate = document.getElementById("auth-gate");
+            const headerEl = document.getElementById("league-header");
+            const mainEl = document.getElementById("league-main-content");
+            const sessionBadge = document.getElementById("hdr-session-user");
+            const isLoggedIn = Boolean(currentSessionUser);
+            if (gate) gate.classList.toggle("hidden", isLoggedIn);
+            if (headerEl) headerEl.classList.toggle("hidden", !isLoggedIn);
+            if (mainEl) mainEl.classList.toggle("hidden", !isLoggedIn);
+            if (sessionBadge && currentSessionUser) {
+                sessionBadge.textContent = currentSessionUser.isAdmin
+                    ? `${currentSessionUser.name} (Admin)`
+                    : (currentSessionUser.name || "");
+            }
+            applyAdminAccessControl();
+        }
+
+        function logoutSession() {
+            currentSessionUser = null;
+            clearAuthFields();
+            applySessionVisibility();
+            showToast("Déconnexion effectuée.");
+        }
+
+        function handleAuthLogin(event) {
+            event.preventDefault();
+            const username = (document.getElementById("auth-login-username")?.value || "").trim();
+            const password = document.getElementById("auth-login-password")?.value || "";
+            if (!username || !password) {
+                showToast("Veuillez entrer votre nom d'utilisateur et votre mot de passe.");
+                return;
+            }
+            if (username.toLowerCase() === ADMIN_ACCOUNT.username) {
+                if (password !== ADMIN_ACCOUNT.password) {
+                    showToast("Mot de passe administrateur incorrect.");
+                    return;
+                }
+                currentSessionUser = {
+                    id: ADMIN_ACCOUNT.id,
+                    username: ADMIN_ACCOUNT.username,
+                    name: ADMIN_ACCOUNT.name,
+                    isAdmin: true
+                };
+                clearAuthFields();
+                applySessionVisibility();
+                renderAll();
+                showToast("Connexion administrateur réussie.");
+                return;
+            }
+            const existing = state.players.find(
+                p => (p.username || "").toLowerCase() === username.toLowerCase()
+            );
+            if (!existing) {
+                showToast("Aucun compte trouvé avec ce nom d'utilisateur. Veuillez vous inscrire.");
+                return;
+            }
+            if (existing.password && existing.password !== password) {
+                showToast("Mot de passe incorrect.");
+                return;
+            }
+            currentSessionUser = { id: existing.id, name: existing.name || existing.username, isAdmin: false };
+            selectedPlayerId = existing.id;
+            clearAuthFields();
+            applySessionVisibility();
+            switchTab("standings");
+            renderAll();
+            showToast(`Connexion réussie : ${currentSessionUser.name}.`);
+        }
+
+        function handleAuthRegister(event) {
+            event.preventDefault();
+            const username = (document.getElementById("auth-reg-username")?.value || "").trim();
+            const password = document.getElementById("auth-reg-password")?.value || "";
+            const firstName = (document.getElementById("auth-reg-firstname")?.value || "").trim();
+            const lastName = (document.getElementById("auth-reg-lastname")?.value || "").trim();
+            const selectEl = document.getElementById("auth-commander-select");
+            const chosenId = selectEl?.value || selectedAuthCommanderKey;
+            const customDeckText = document.getElementById("auth-custom-decklist-text")?.value || "";
+
+            if (!username || !password) {
+                showToast("Veuillez entrer un nom d'utilisateur et un mot de passe.");
+                return;
+            }
+            if (username.toLowerCase() === ADMIN_ACCOUNT.username) {
+                showToast("Le nom d'utilisateur 'admin' est réservé à l'organisateur.");
+                return;
+            }
+            if (!firstName || !lastName) {
+                showToast("Veuillez entrer votre Nom et votre Nom de famille.");
+                return;
+            }
+            if (!chosenId) {
+                showToast("Veuillez choisir un commandant dans la liste.");
+                return;
+            }
+
+            const alreadyTaken = state.players.some(
+                p => (p.username || "").toLowerCase() === username.toLowerCase()
+            );
+            if (alreadyTaken) {
+                showToast("Ce nom d'utilisateur est déjà utilisé.");
+                return;
+            }
+
+            const chosenPrecon = preconLibrary.find(p => p.id === chosenId) || preconLibrary[0];
+            const resolvedCmd = resolveCommanderLabel(chosenPrecon);
+            const commanderName = resolvedCmd || "Non précisé";
+            const deckName = chosenPrecon?.name || "Deck Commander";
+            const fullName = `${firstName} ${lastName}`;
+            const importedDecklist = parseDecklistText(
+                customDeckText,
+                resolvedCmd || "",
+                deckName
+            );
+
+            const newPlayer = {
+                id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                username,
+                password,
+                name: fullName,
+                firstName,
+                lastName,
+                isAdmin: false,
+                deckName,
+                preconName: deckName,
+                setCode: chosenPrecon?.setCode || "",
+                commander: importedDecklist.commander || commanderName,
+                points: 0,
+                gamesPlayed: 0,
+                wins: 0,
+                present: true,
+                upgrades: [],
+                bench: [],
+                decklist: {
+                    ...importedDecklist,
+                    source: deckName
+                }
+            };
+
+            state.players.push(newPlayer);
+            selectedPlayerId = newPlayer.id;
+            currentSessionUser = { id: newPlayer.id, name: `${fullName} (${username})`, isAdmin: false };
+            saveState();
+            clearAuthFields();
+            applySessionVisibility();
+            switchTab("standings");
+            renderAll();
+            showToast(`Inscription confirmée pour ${username} (${importedDecklist.cards.length} cartes importées).`);
+        }
+
+        function fmtMoney(val) {
+            const num = Number(val) || 0;
+            return `${num.toFixed(2)} $`;
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function escapeJs(str) {
+            return String(str ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        }
+
+        function showToast(msg) {
+            const banner = document.getElementById("toast-banner");
+            if (!banner) return;
+            banner.textContent = msg;
+            banner.classList.remove("hidden");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.add("hidden");
+            }, 3400);
+        }
+
+        function getAllowedBudget() {
+            const week = Math.max(1, Number(state.currentWeek) || 1);
+            const start = Number(state.startingBudget) || 0;
+            const weekly = Number(state.weeklyBudget) || 0;
+            return Math.round((start + weekly * (week - 1)) * 100) / 100;
+        }
+
+        function getPlayerSpent(player) {
+            if (!player || !Array.isArray(player.upgrades)) return 0;
+            const total = player.upgrades.reduce((acc, u) => acc + (Number(u.cost) || 0), 0);
+            return Math.round(total * 100) / 100;
+        }
+
+        function getPlayerRemainingBudget(player) {
+            return Math.round((getAllowedBudget() - getPlayerSpent(player)) * 100) / 100;
+        }
+
+        function getPlayerAvgPoints(player) {
+            const games = Number(player?.gamesPlayed) || 0;
+            if (games <= 0) return 0;
+            return (Number(player?.points) || 0) / games;
+        }
+
+        function getPlayerWinRate(player) {
+            const games = Number(player?.gamesPlayed) || 0;
+            if (games <= 0) return 0;
+            return ((Number(player?.wins) || 0) / games) * 100;
+        }
+
+        function switchTab(tabName) {
+            if ((tabName === "pods" || tabName === "settings") && !isCurrentUserAdmin()) {
+                showToast("Accès réservé aux administrateurs.");
+                tabName = "standings";
+            }
+            document.querySelectorAll(".tab-panel").forEach(el => el.classList.add("hidden"));
+            const targetPanel = document.getElementById(`tab-${tabName}`);
+            if (targetPanel) targetPanel.classList.remove("hidden");
+
+            document.querySelectorAll(".tab-btn").forEach(btn => {
+                btn.classList.remove("bg-indigo-600", "text-white");
+                btn.classList.add("text-slate-300", "hover:bg-slate-800/70");
+            });
+            const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+            if (activeBtn) {
+                activeBtn.classList.remove("text-slate-300", "hover:bg-slate-800/70");
+                activeBtn.classList.add("bg-indigo-600", "text-white");
+            }
+        }
+
+        function openEnrollModal() {
+            if (!isCurrentUserAdmin()) {
+                showToast("Action réservée aux administrateurs.");
+                return;
+            }
+            const modal = document.getElementById("enroll-modal");
+            if (!modal) return;
+            const nameInput = document.getElementById("enroll-player-name");
+            const searchInput = document.getElementById("enroll-precon-search");
+            const customDeckInput = document.getElementById("enroll-custom-deck");
+            if (nameInput) nameInput.value = "";
+            if (searchInput) searchInput.value = "";
+            if (!selectedEnrollPreconCode && preconLibrary[0]) {
+                selectedEnrollPreconCode = preconLibrary[0].id;
+            }
+            const chosen = preconLibrary.find(p => p.id === selectedEnrollPreconCode) || preconLibrary[0];
+            if (customDeckInput && chosen) {
+                customDeckInput.value = chosen.name || "";
+            }
+            renderEnrollPreconList();
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            nameInput?.focus();
+        }
+
+        function closeEnrollModal() {
+            const modal = document.getElementById("enroll-modal");
+            if (!modal) return;
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        function renderEnrollPreconList() {
+            const container = document.getElementById("enroll-precon-results");
+            const searchEl = document.getElementById("enroll-precon-search");
+            if (!container) return;
+
+            const rawQuery = normalizeSearchText(searchEl?.value || "");
+            const tokens = rawQuery ? rawQuery.split(/\s+/).filter(Boolean) : [];
+            const matches = preconLibrary
+                .map(p => ({ item: p, score: scorePreconMatch(p, tokens) }))
+                .filter(x => x.score >= 0)
+                .sort((a, b) => b.score - a.score)
+                .map(x => x.item);
+
+            if (matches.length > 0 && !matches.some(p => p.id === selectedEnrollPreconCode)) {
+                selectedEnrollPreconCode = matches[0].id;
+            }
+
+            if (matches.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 py-2">Aucun Precon trouvé pour cette recherche.</p>`;
+                return;
+            }
+
+            container.innerHTML = matches.slice(0, 50).map(p => {
+                const isSelected = p.id === selectedEnrollPreconCode;
+                const activeClasses = isSelected
+                    ? "border-emerald-500 bg-emerald-950/30"
+                    : "border-slate-800 bg-slate-900/80 hover:border-slate-700";
+                return `
+                    <div onclick="selectEnrollPrecon('${escapeJs(p.id)}')" class="cursor-pointer rounded-xl border ${activeClasses} p-2.5 transition">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-sm font-bold text-white">${escapeHtml(p.name)}</span>
+                            <span class="rounded-md bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-amber-300">${escapeHtml(p.setCode || p.code || "")}</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">Commandant : ${escapeHtml(p.commander || "Non précisé")}</p>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function selectEnrollPrecon(preconId) {
+            selectedEnrollPreconCode = preconId;
+            const chosen = preconLibrary.find(p => p.id === preconId);
+            const customDeckInput = document.getElementById("enroll-custom-deck");
+            if (chosen && customDeckInput) {
+                customDeckInput.value = chosen.name || "";
+            }
+            renderEnrollPreconList();
+        }
+
+        function confirmEnrollPlayer() {
+            if (!isCurrentUserAdmin()) {
+                showToast("Action réservée aux administrateurs.");
+                return;
+            }
+            const nameInput = document.getElementById("enroll-player-name");
+            const customDeckInput = document.getElementById("enroll-custom-deck");
+            const playerName = (nameInput?.value || "").trim();
+
+            if (!playerName) {
+                showToast("Veuillez saisir le nom du joueur.");
+                nameInput?.focus();
+                return;
+            }
+
+            const precon = preconLibrary.find(p => p.id === selectedEnrollPreconCode) || preconLibrary[0] || {
+                id: "CUSTOM",
+                name: "Precon Commander",
+                setCode: "CMD",
+                commander: ""
+            };
+
+            const deckName = (customDeckInput?.value || "").trim() || precon.name;
+            const cmdName = resolveCommanderLabel(precon) || "";
+            const newPlayer = {
+                id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                name: playerName,
+                deckName: deckName,
+                preconName: precon.name,
+                setCode: precon.setCode || precon.code || "",
+                commander: cmdName || "Non précisé",
+                points: 0,
+                gamesPlayed: 0,
+                wins: 0,
+                present: true,
+                upgrades: [],
+                bench: [],
+                decklist: parseDecklistText(
+                    `${cmdName ? `${cmdName} (Commander)\n` : ""}Sol Ring\nCommand Tower\nArcane Signet`,
+                    cmdName,
+                    deckName
+                )
+            };
+
+            state.players.push(newPlayer);
+            selectedPlayerId = newPlayer.id;
+            saveState();
+            closeEnrollModal();
+            renderAll();
+            showToast(`${playerName} inscrit avec le deck « ${deckName} ».`);
+        }
+
+        function removePlayer(playerId) {
+            if (!isCurrentUserAdmin() && !canModifyPlayerDeck(playerId)) {
+                showToast("Action non autorisée.");
+                return;
+            }
+            const idx = state.players.findIndex(p => p.id === playerId);
+            if (idx === -1) return;
+            const removed = state.players[idx];
+            state.players.splice(idx, 1);
+            state.activePods = state.activePods.map(pod => ({
+                ...pod,
+                entries: (pod.entries || []).filter(e => e.playerId !== playerId)
+            })).filter(pod => (pod.entries || []).length > 0);
+            if (selectedPlayerId === playerId) {
+                selectedPlayerId = state.players[0]?.id || null;
+            }
+            saveState();
+            renderAll();
+            showToast(`${removed.name} retiré de la ligue.`);
+        }
+
+        async function addPlayerUpgrade(playerId) {
+            if (!canModifyPlayerDeck(playerId)) {
+                showToast("Seul le joueur propriétaire peut ajouter des upgrades ou swaps à son deck.");
+                return;
+            }
+            const player = state.players.find(p => p.id === playerId);
+            if (!player) return;
+
+            const rawCardIn = (document.getElementById("up-card-in")?.value || "").trim();
+            const cardOut = (document.getElementById("up-card-out")?.value || "").trim();
+            const costRaw = document.getElementById("up-cost")?.value;
+            const cost = Math.round((Number(costRaw) || 0) * 100) / 100;
+
+            if (!rawCardIn) {
+                showToast("Indiquez la carte ajoutée (IN).");
+                return;
+            }
+            if (!cardOut) {
+                showToast("Sélectionnez une carte à retirer du deck dans le menu déroulant (OUT).");
+                return;
+            }
+            if (cost < 0) {
+                showToast("Le coût ne peut pas être négatif.");
+                return;
+            }
+
+            const validation = await validateSwapCardWithScryfall(playerId, rawCardIn);
+            if (!validation || !validation.ok) {
+                showToast(validation?.reason || "Carte invalide pour ce commandant en Commander.");
+                return;
+            }
+            const cardIn = validation.canonicalName || rawCardIn;
+
+            const remaining = getPlayerRemainingBudget(player);
+            if (cost > remaining + 1e-9) {
+                showToast(`Budget insuffisant : il reste ${fmtMoney(remaining)} (coût : ${fmtMoney(cost)}).`);
+                return;
+            }
+
+            player.upgrades = Array.isArray(player.upgrades) ? player.upgrades : [];
+            player.bench = Array.isArray(player.bench) ? player.bench : [];
+
+            player.upgrades.push({
+                id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                week: Number(state.currentWeek) || 0,
+                cardIn,
+                cardOut,
+                cost
+            });
+
+            removeCardFromPlayerDecklist(player, cardOut);
+            addCardToPlayerDecklist(player, cardIn, true);
+            player.bench.push({
+                id: `b_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                cardName: cardOut,
+                value: 0
+            });
+
+            activeSwapValidation = null;
+            saveState();
+            renderAll();
+            showToast(`Swap enregistré : +${cardIn} / -${cardOut} (${fmtMoney(cost)}).`);
+        }
+
+        function deleteUpgrade(playerId, upgradeId) {
+            if (!canModifyPlayerDeck(playerId)) {
+                showToast("Seul le joueur propriétaire peut modifier les upgrades de son deck.");
+                return;
+            }
+            const player = state.players.find(p => p.id === playerId);
+            if (!player || !Array.isArray(player.upgrades)) return;
+            player.upgrades = player.upgrades.filter(u => u.id !== upgradeId);
+            saveState();
+            renderAll();
+            showToast("Upgrade supprimé.");
+        }
+
+        function returnBenchCardToDeck(playerId, benchId) {
+            if (!canModifyPlayerDeck(playerId)) {
+                showToast("Seul le joueur propriétaire peut réintégrer des cartes depuis son pool.");
+                return;
+            }
+            const player = state.players.find(p => p.id === playerId);
+            if (!player || !Array.isArray(player.bench)) return;
+            const benchItem = player.bench.find(b => b.id === benchId);
+            if (!benchItem) return;
+            openReintegrateModal(playerId, benchId);
+        }
+
+        function openReintegrateModal(playerId, benchId) {
+            const player = state.players.find(p => p.id === playerId);
+            const benchItem = Array.isArray(player?.bench) ? player.bench.find(b => b.id === benchId) : null;
+            const modal = document.getElementById("reintegrate-modal");
+            const nameEl = document.getElementById("reintegrate-card-in-name");
+            const subEl = document.getElementById("reintegrate-modal-subtitle");
+            const searchEl = document.getElementById("reintegrate-deck-search");
+            const countBadge = document.getElementById("reintegrate-deck-count-badge");
+            if (!player || !benchItem || !modal) return;
+
+            const dl = ensurePlayerDecklist(player);
+            const totalCards = dl.cards.reduce((sum, c) => sum + (Number(c.count) || 1), 0);
+            const candidates = dl.cards.filter(c => !c.isCommander);
+
+            pendingReintegrateContext = {
+                playerId: player.id,
+                benchId: benchItem.id,
+                cardIn: benchItem.cardName,
+                selectedOutCard: candidates[0]?.name || ""
+            };
+
+            if (nameEl) nameEl.textContent = `${benchItem.cardName} (0.00$)`;
+            if (subEl) subEl.textContent = `${player.deckName || player.preconName || "Deck Commander"} • Échange 1 pour 1 (deck maintenu à 100 cartes).`;
+            if (countBadge) countBadge.textContent = `Total actuel : ${totalCards} / 100 cartes`;
+            if (searchEl) searchEl.value = "";
+
+            renderReintegrateDeckCandidates();
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            searchEl?.focus();
+        }
+
+        function closeReintegrateModal() {
+            const modal = document.getElementById("reintegrate-modal");
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+            }
+            pendingReintegrateContext = { playerId: null, benchId: null, cardIn: "", selectedOutCard: "" };
+        }
+
+        function selectReintegrateOutCard(cardName) {
+            pendingReintegrateContext.selectedOutCard = cardName;
+            renderReintegrateDeckCandidates();
+        }
+
+        function renderReintegrateDeckCandidates() {
+            const container = document.getElementById("reintegrate-deck-candidates");
+            const searchEl = document.getElementById("reintegrate-deck-search");
+            if (!container) return;
+
+            const player = state.players.find(p => p.id === pendingReintegrateContext.playerId);
+            if (!player) {
+                container.innerHTML = `<p class="text-xs text-slate-400">Joueur introuvable.</p>`;
+                return;
+            }
+
+            const dl = ensurePlayerDecklist(player);
+            const normQuery = normalizeSearchText(searchEl?.value || "");
+            const candidates = dl.cards.filter(c => {
+                if (c.isCommander) return false;
+                if (!normQuery) return true;
+                return normalizeSearchText(c.name).includes(normQuery);
+            });
+
+            if (candidates.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 py-2">Aucune carte correspondante dans la decklist.</p>`;
+                return;
+            }
+
+            if (!candidates.some(c => c.name === pendingReintegrateContext.selectedOutCard)) {
+                pendingReintegrateContext.selectedOutCard = candidates[0].name;
+            }
+
+            container.innerHTML = candidates.map(c => {
+                const isSelected = c.name === pendingReintegrateContext.selectedOutCard;
+                const rowClass = isSelected
+                    ? "border-indigo-500 bg-indigo-950/40"
+                    : "border-slate-800 bg-slate-950/70 hover:border-slate-700";
+                return `
+                    <div onclick="selectReintegrateOutCard('${escapeJs(c.name)}')" class="cursor-pointer flex items-center justify-between gap-2 rounded-xl border ${rowClass} px-3 py-2 text-xs transition">
+                        <div>
+                            <strong class="text-indigo-300">${Number(c.count) || 1}x</strong>
+                            <span class="font-semibold text-white ml-1.5">${escapeHtml(c.name)}</span>
+                        </div>
+                        <span class="text-[11px] font-bold ${isSelected ? "text-indigo-300" : "text-slate-400"}">
+                            ${isSelected ? "Sélectionnée (OUT)" : "Choisir"}
+                        </span>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function confirmReintegrateSwap() {
+            const { playerId, benchId, selectedOutCard } = pendingReintegrateContext;
+            if (!canModifyPlayerDeck(playerId)) {
+                showToast("Seul le joueur propriétaire peut réintégrer des cartes depuis son pool.");
+                return;
+            }
+            const player = state.players.find(p => p.id === playerId);
+            if (!player || !Array.isArray(player.bench)) return;
+
+            const benchIdx = player.bench.findIndex(b => b.id === benchId);
+            if (benchIdx === -1) return;
+
+            const cardOut = String(selectedOutCard || "").trim();
+            if (!cardOut) {
+                showToast("Sélectionne une carte de ta decklist à retirer (OUT).");
+                return;
+            }
+
+            const returned = player.bench[benchIdx];
+            player.bench.splice(benchIdx, 1);
+
+            removeCardFromPlayerDecklist(player, cardOut);
+            addCardToPlayerDecklist(player, returned.cardName, false);
+            player.bench.push({
+                id: `b_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                cardName: cardOut,
+                value: 0
+            });
+
+            player.upgrades = Array.isArray(player.upgrades) ? player.upgrades : [];
+            player.upgrades.push({
+                id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                week: Number(state.currentWeek) || 0,
+                cardIn: returned.cardName,
+                cardOut: `${cardOut} (Réintégration pool 0.00$)`,
+                cost: 0
+            });
+
+            saveState();
+            closeReintegrateModal();
+            renderAll();
+            showToast(`Réintégration effectuée : +${returned.cardName} / -${cardOut} (0.00$, deck à 100 cartes).`);
+        }
+
+        function openDecklistModal(playerId) {
+            const player = state.players.find(p => p.id === playerId);
+            const modal = document.getElementById("decklist-modal");
+            const titleEl = document.getElementById("decklist-modal-title");
+            const subEl = document.getElementById("decklist-modal-subtitle");
+            const bodyEl = document.getElementById("decklist-modal-body");
+            if (!player || !modal || !titleEl || !subEl || !bodyEl) return;
+
+            const dl = ensurePlayerDecklist(player);
+            const totalCards = dl.cards.reduce((sum, c) => sum + (Number(c.count) || 1), 0);
+
+            titleEl.textContent = `Decklist — ${player.name}`;
+            subEl.textContent = `${player.deckName || player.preconName || "Deck Commander"}${player.commander ? ` • Commandant : ${player.commander}` : ""}`;
+
+            const upgrades = Array.isArray(player.upgrades) ? player.upgrades : [];
+            const bench = Array.isArray(player.bench) ? player.bench : [];
+            const spent = getPlayerSpent(player);
+            const rem = getPlayerRemainingBudget(player);
+
+            bodyEl.innerHTML = `
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                        <p class="text-xs text-slate-400">Cartes dans le deck</p>
+                        <p class="text-sm font-extrabold text-indigo-300 mt-0.5">${totalCards}</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                        <p class="text-xs text-slate-400">Budget dépensé</p>
+                        <p class="text-sm font-extrabold text-amber-300 mt-0.5">${fmtMoney(spent)}</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                        <p class="text-xs text-slate-400">Budget restant</p>
+                        <p class="text-sm font-extrabold ${rem < 0 ? "text-rose-400" : "text-emerald-300"} mt-0.5">${fmtMoney(rem)}</p>
+                    </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Decklist complète (${totalCards})</h3>
+                    <div class="max-h-56 overflow-y-auto divide-y divide-slate-800/80 rounded-lg border border-slate-800 bg-slate-900/60 px-3">
+                        ${dl.cards.map(c => `
+                            <div class="flex items-center justify-between py-1.5 text-xs">
+                                <span>
+                                    <strong class="text-indigo-300">${Number(c.count) || 1}x</strong>
+                                    <span onmouseenter="showScryfallCardHover(event, '${escapeJs(c.name)}')" onmousemove="moveScryfallHoverPopup(event)" onmouseleave="hideScryfallCardHover()" class="cursor-pointer underline decoration-dotted decoration-indigo-400/60 underline-offset-2 hover:text-indigo-300 text-slate-100 ml-1">${escapeHtml(c.name)}</span>
+                                </span>
+                                ${c.isCommander ? `<span class="text-[10px] font-bold text-amber-300">Commandant</span>` : (c.addedAsUpgrade ? `<span class="text-[10px] font-bold text-emerald-300">Upgrade</span>` : "")}
+                            </div>
+                        `).join("")}
+                    </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Swaps & Upgrades (${upgrades.length})</h3>
+                    ${upgrades.length === 0
+                        ? `<p class="text-xs text-slate-400">Aucun swap ou upgrade enregistré.</p>`
+                        : upgrades.map(u => `
+                            <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-900/70 px-3 py-2 text-xs">
+                                <div>
+                                    <span class="font-bold text-emerald-300">+ ${escapeHtml(u.cardIn)}</span>
+                                    ${u.cardOut ? `<span class="text-slate-400"> (remplace ${escapeHtml(u.cardOut)})</span>` : ""}
+                                </div>
+                                <span class="font-bold text-amber-300">${fmtMoney(u.cost)}</span>
+                            </div>
+                        `).join("")
+                    }
+                </div>
+
+                <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Pool de cartes réutilisables (${bench.length})</h3>
+                    ${bench.length === 0
+                        ? `<p class="text-xs text-slate-400">Aucune carte dans le pool.</p>`
+                        : bench.map(b => `
+                            <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-900/70 px-3 py-2 text-xs">
+                                <span class="text-slate-200">${escapeHtml(b.cardName)}</span>
+                                <span class="text-emerald-300 font-semibold">0.00$</span>
+                            </div>
+                        `).join("")
+                    }
+                </div>
+            `;
+
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeDecklistModal() {
+            const modal = document.getElementById("decklist-modal");
+            if (!modal) return;
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        function renderKpis() {
+            const allowed = getAllowedBudget();
+            const totalGames = state.matches.reduce((sum, m) => sum + (Number(m.gamesCount) || 1), 0);
+
+            document.getElementById("hdr-league-name").textContent = state.leagueName || "Ligue Precon Commander";
+            document.getElementById("hdr-week-badge").textContent = `Semaine ${Number(state.currentWeek) || 0}`;
+            document.getElementById("hdr-budget-badge").textContent = `Budget : ${fmtMoney(allowed)}`;
+            document.getElementById("hdr-library-info").textContent = `${preconLibrary.length} Precons disponibles • ${state.players.length} joueur(s)`;
+
+            document.getElementById("kpi-players").textContent = String(state.players.length);
+            document.getElementById("kpi-games").textContent = String(totalGames);
+            document.getElementById("kpi-budget").textContent = fmtMoney(allowed);
+            document.getElementById("kpi-precons").textContent = String(preconLibrary.length);
+        }
+
+        function renderStandings() {
+            const tbody = document.getElementById("standings-tbody");
+            const sortBy = document.getElementById("standings-sort")?.value || "total_points";
+            if (!tbody) return;
+
+            if (state.players.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="py-8 px-4 text-center text-slate-400">
+                            Aucun joueur inscrit pour le moment. Clique sur <strong>+ Inscrire un joueur</strong> pour commencer.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            const sorted = [...state.players].sort((a, b) => {
+                if (sortBy === "avg_points") return getPlayerAvgPoints(b) - getPlayerAvgPoints(a) || (b.points || 0) - (a.points || 0);
+                if (sortBy === "win_rate") return getPlayerWinRate(b) - getPlayerWinRate(a) || (b.points || 0) - (a.points || 0);
+                if (sortBy === "games_played") return (b.gamesPlayed || 0) - (a.gamesPlayed || 0) || (b.points || 0) - (a.points || 0);
+                return (b.points || 0) - (a.points || 0) || getPlayerAvgPoints(b) - getPlayerAvgPoints(a);
+            });
+
+            tbody.innerHTML = sorted.map((p, i) => {
+                const pts = Number(p.points) || 0;
+                const games = Number(p.gamesPlayed) || 0;
+                const wins = Number(p.wins) || 0;
+                const avg = getPlayerAvgPoints(p).toFixed(2);
+                const spent = getPlayerSpent(p);
+                const rem = getPlayerRemainingBudget(p);
+                const remColor = rem < 0 ? "text-rose-400" : "text-emerald-300";
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition">
+                        <td class="py-3 px-3 font-extrabold text-indigo-300">#${i + 1}</td>
+                        <td class="py-3 px-3">
+                            <div class="font-bold text-white">${escapeHtml(p.name)}</div>
+                            <div class="text-xs text-slate-400">${escapeHtml(p.deckName || p.preconName || "")}${p.commander ? ` • ${escapeHtml(p.commander)}` : ""}</div>
+                        </td>
+                        <td class="py-3 px-3 text-center font-extrabold text-amber-300">${pts}</td>
+                        <td class="py-3 px-3 text-center text-slate-200">${games} <span class="text-xs text-slate-400">(${wins}V)</span></td>
+                        <td class="py-3 px-3 font-semibold text-indigo-200">${avg}</td>
+                        <td class="py-3 px-3 text-xs">
+                            <span class="text-slate-300">${fmtMoney(spent)}</span>
+                            <span class="text-slate-500"> / </span>
+                            <span class="font-bold ${remColor}">${fmtMoney(rem)}</span>
+                        </td>
+                        <td class="py-3 px-3 text-right">
+                            <button onclick="openDecklistModal('${escapeJs(p.id)}')" class="rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition">
+                                Decklist
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        function renderPlayersView() {
+            const detailEl = document.getElementById("player-detail-panel");
+            if (!detailEl) return;
+
+            if (!currentSessionUser) {
+                detailEl.innerHTML = `<p class="text-sm text-slate-400">Connecte-toi pour gérer ton deck.</p>`;
+                return;
+            }
+
+            const player = state.players.find(p => String(p.id) === String(currentSessionUser.id));
+            if (!player) {
+                detailEl.innerHTML = `
+                    <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-5 text-center space-y-2">
+                        <p class="text-sm font-bold text-white">Aucun deck joueur associé à ce compte</p>
+                        <p class="text-xs text-slate-400">Cet onglet permet uniquement de gérer le deck de son propre compte joueur. Les decklists des autres joueurs sont consultables dans le <strong>Classement</strong>.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            selectedPlayerId = player.id;
+            const isOwner = canModifyPlayerDeck(player.id);
+            const allowed = getAllowedBudget();
+            const spent = getPlayerSpent(player);
+            const rem = getPlayerRemainingBudget(player);
+            const upgrades = Array.isArray(player.upgrades) ? player.upgrades : [];
+            const bench = Array.isArray(player.bench) ? player.bench : [];
+            const dl = ensurePlayerDecklist(player);
+            const totalCardsInDeck = dl.cards.reduce((sum, c) => sum + (Number(c.count) || 1), 0);
+            const nonCmdCards = dl.cards.filter(c => !c.isCommander);
+
+            detailEl.innerHTML = `
+                <div class="space-y-6">
+                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 pb-4">
+                        <div>
+                            <h2 class="text-xl font-extrabold text-white">${escapeHtml(player.name)}</h2>
+                            <p class="text-xs sm:text-sm text-slate-400">
+                                Deck : <strong class="text-slate-200">${escapeHtml(player.deckName || player.preconName || "")}</strong>
+                                ${player.commander ? ` • Commandant : <span class="text-amber-300">${escapeHtml(player.commander)}</span>` : ""}
+                            </p>
+                        </div>
+                        <button onclick="removePlayer('${escapeJs(player.id)}')" class="rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-800/60 px-3 py-1.5 text-xs font-semibold text-rose-200">
+                            Retirer de la ligue
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+                            <p class="text-xs text-slate-400">Budget cumulé</p>
+                            <p class="text-lg font-extrabold text-white mt-0.5">${fmtMoney(allowed)}</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+                            <p class="text-xs text-slate-400">Dépensé en upgrades</p>
+                            <p class="text-lg font-extrabold text-amber-300 mt-0.5">${fmtMoney(spent)}</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+                            <p class="text-xs text-slate-400">Solde restant</p>
+                            <p class="text-lg font-extrabold ${rem < 0 ? "text-rose-400" : "text-emerald-300"} mt-0.5">${fmtMoney(rem)}</p>
+                        </div>
+                    </div>
+
+                    ${isOwner
+                        ? `<div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h3 class="text-sm font-bold text-white">Swap de carte (Carte ajoutée vs carte retirée du deck)</h3>
+                                <button type="button" onclick="validateSwapCardWithScryfall('${escapeJs(player.id)}')" class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 text-xs font-semibold text-indigo-200">
+                                    Vérifier légalité & couleurs
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                                <div class="sm:col-span-6 relative">
+                                    <label class="block text-xs text-slate-400 mb-1">Carte ajoutée (IN — Scryfall)</label>
+                                    <div class="flex items-center gap-1.5">
+                                        <input id="up-card-in" type="text" autocomplete="off" oninput="onSwapCardInInput('${escapeJs(player.id)}')" onblur="validateSwapCardWithScryfall('${escapeJs(player.id)}')" placeholder="Rechercher une carte sur Scryfall..." class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white" />
+                                        <button type="button" onclick="searchCardOnFaceToFace()" title="Rechercher le prix sur Face to Face Games" class="shrink-0 rounded-xl bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/40 px-3 py-2 text-xs font-bold text-amber-200 transition">
+                                            Prix F2F
+                                        </button>
+                                    </div>
+                                    <div id="up-scryfall-suggestions" class="hidden absolute z-30 mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 shadow-2xl overflow-hidden"></div>
+                                </div>
+
+                                <div class="sm:col-span-4">
+                                    <label class="block text-xs text-slate-400 mb-1">Carte retirée du deck (OUT)</label>
+                                    <select id="up-card-out" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white">
+                                        ${nonCmdCards.length === 0
+                                            ? `<option value="">Aucune carte échangeable</option>`
+                                            : nonCmdCards.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)} (${Number(c.count) || 1}x)</option>`).join("")
+                                        }
+                                    </select>
+                                </div>
+
+                                <div class="sm:col-span-2">
+                                    <label class="block text-xs text-slate-400 mb-1">Coût ($)</label>
+                                    <input id="up-cost" type="number" step="0.01" min="0" placeholder="0.00" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white" />
+                                </div>
+                            </div>
+
+                            <div id="swap-scryfall-validation" class="hidden text-xs rounded-lg px-3 py-2 border"></div>
+
+                            <button onclick="addPlayerUpgrade('${escapeJs(player.id)}')" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-bold text-white">
+                                + Valider le swap
+                            </button>
+                        </div>`
+                        : ""
+                    }
+
+                    <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-bold text-white">Ma decklist (${totalCardsInDeck} cartes)</h3>
+                            <span class="text-xs text-slate-400">Source : ${escapeHtml(dl.source || player.deckName || "Deck")}</span>
+                        </div>
+
+                        <div class="max-h-52 overflow-y-auto divide-y divide-slate-800/80 rounded-xl border border-slate-800 bg-slate-900/70 px-3">
+                            ${dl.cards.map(c => `
+                                <div class="flex items-center justify-between gap-2 py-2 text-xs sm:text-sm">
+                                    <div>
+                                        <span class="font-bold text-indigo-300">${Number(c.count) || 1}x</span>
+                                        <span onmouseenter="showScryfallCardHover(event, '${escapeJs(c.name)}')" onmousemove="moveScryfallHoverPopup(event)" onmouseleave="hideScryfallCardHover()" class="cursor-pointer underline decoration-dotted decoration-indigo-400/60 underline-offset-2 hover:text-indigo-300 font-semibold text-white ml-1.5">${escapeHtml(c.name)}</span>
+                                        ${c.isCommander ? `<span class="ml-2 rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">Commandant</span>` : ""}
+                                        ${c.addedAsUpgrade ? `<span class="ml-2 rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">Upgrade</span>` : ""}
+                                    </div>
+                                </div>
+                            `).join("")}
+                        </div>
+
+                        ${isOwner ? `
+                            <div class="pt-2 space-y-2">
+                                <label for="player-decklist-editor" class="block text-xs text-slate-400">Modifier manuellement ma decklist (1 carte par ligne)</label>
+                                <textarea id="player-decklist-editor" rows="4" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 font-mono">${escapeHtml(formatDecklistToText(dl))}</textarea>
+                                <button onclick="saveEditedPlayerDecklist('${escapeJs(player.id)}')" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-3.5 py-1.5 text-xs font-bold text-white">
+                                    Enregistrer la decklist
+                                </button>
+                            </div>
+                        ` : ""}
+                    </div>
+
+                    <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2.5">
+                        <h3 class="text-sm font-bold text-white">Pool de cartes réutilisables (réintégration à 0.00$)</h3>
+                        ${bench.length === 0
+                            ? `<p class="text-xs text-slate-400">Aucune carte retirée dans le pool pour l'instant.</p>`
+                            : bench.map(b => `
+                                <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs">
+                                    <span class="font-semibold text-slate-200">${escapeHtml(b.cardName)} <span class="text-emerald-300">(0.00$)</span></span>
+                                    ${isOwner
+                                        ? `<button onclick="returnBenchCardToDeck('${escapeJs(player.id)}', '${escapeJs(b.id)}')" class="rounded-lg bg-indigo-600 hover:bg-indigo-500 px-2.5 py-1 font-semibold text-white">
+                                            Réintégrer (0.00$)
+                                        </button>`
+                                        : ""
+                                    }
+                                </div>
+                            `).join("")
+                        }
+                    </div>
+
+                    <div class="space-y-2">
+                        <h3 class="text-sm font-bold text-white">Historique des swaps & upgrades (${upgrades.length})</h3>
+                        ${upgrades.length === 0
+                            ? `<p class="text-xs text-slate-400">Aucun swap ou upgrade enregistré pour ce joueur.</p>`
+                            : upgrades.map(u => `
+                                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/60 px-3.5 py-2.5 text-xs sm:text-sm">
+                                    <div>
+                                        <span class="font-bold text-emerald-300">+ ${escapeHtml(u.cardIn)}</span>
+                                        ${u.cardOut ? `<span class="text-slate-400"> (remplace ${escapeHtml(u.cardOut)})</span>` : ""}
+                                        <span class="ml-2 text-xs text-slate-400">• Semaine ${Number(u.week) || 0}</span>
+                                    </div>
+                                    <div class="flex items-center gap-3">
+                                        <span class="font-bold text-amber-300">${fmtMoney(u.cost)}</span>
+                                        ${isOwner
+                                            ? `<button onclick="deleteUpgrade('${escapeJs(player.id)}', '${escapeJs(u.id)}')" class="text-xs text-rose-400 hover:text-rose-300 font-semibold">
+                                                Supprimer
+                                            </button>`
+                                            : ""
+                                        }
+                                    </div>
+                                </div>
+                            `).join("")
+                        }
+                    </div>
+                </div>
+            `;
+        }
+
+        function setAllAttendance(isPresent) {
+            state.players.forEach(p => {
+                p.present = Boolean(isPresent);
+            });
+            saveState();
+            renderPodsView();
+        }
+
+        function toggleAttendance(playerId) {
+            const p = state.players.find(pl => pl.id === playerId);
+            if (!p) return;
+            p.present = !p.present;
+            saveState();
+            renderPodsView();
+        }
+
+        function computeEqualPodSizes(totalCount) {
+            if (totalCount <= 0) return [];
+            if (totalCount <= 6) return [totalCount];
+            let bestPods = 2;
+            for (let k = 2; k <= totalCount; k++) {
+                if (totalCount % k === 0 && (totalCount / k) <= 6) {
+                    bestPods = k;
+                    break;
+                }
+            }
+            const baseSize = Math.floor(totalCount / bestPods);
+            const remainder = totalCount % bestPods;
+            const sizes = [];
+            for (let i = 0; i < bestPods; i++) {
+                sizes.push(baseSize + (i < remainder ? 1 : 0));
+            }
+            return sizes;
+        }
+
+        function generatePods(shuffle) {
+            const presentPlayers = state.players.filter(p => Boolean(p.present));
+            if (presentPlayers.length === 0) {
+                showToast("Coche au moins un joueur présent pour générer des pods.");
+                return;
+            }
+
+            const pool = [...presentPlayers];
+            if (shuffle) {
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [pool[i], pool[j]] = [pool[j], pool[i]];
+                }
+            }
+
+            const sizes = computeEqualPodSizes(pool.length);
+            const pods = [];
+            let cursor = 0;
+            sizes.forEach((sz, idx) => {
+                const slice = pool.slice(cursor, cursor + sz);
+                cursor += sz;
+                pods.push({
+                    id: `pod_${Date.now()}_${idx}`,
+                    name: `Pod ${idx + 1}`,
+                    entries: slice.map((pl, posIdx) => ({
+                        playerId: pl.id,
+                        rank: posIdx + 1
+                    }))
+                });
+            });
+
+            state.activePods = pods;
+            saveState();
+            renderPodsView();
+            showToast(`${pods.length} pod(s) généré(s) pour ${presentPlayers.length} joueur(s) présent(s).`);
+        }
+
+        function addEmptyPod() {
+            const idx = state.activePods.length + 1;
+            state.activePods.push({
+                id: `pod_${Date.now()}_${idx}`,
+                name: `Pod ${idx}`,
+                entries: []
+            });
+            saveState();
+            renderPodsView();
+        }
+
+        function addPlayerToPod(podId, playerId) {
+            if (!playerId) return;
+            const pod = state.activePods.find(p => p.id === podId);
+            if (!pod) return;
+            if (!pod.entries.some(e => e.playerId === playerId)) {
+                pod.entries.push({
+                    playerId,
+                    rank: pod.entries.length + 1
+                });
+                saveState();
+                renderPodsView();
+            }
+        }
+
+        function updatePodEntryRank(podId, playerId, rankVal) {
+            const pod = state.activePods.find(p => p.id === podId);
+            if (!pod) return;
+            const entry = pod.entries.find(e => e.playerId === playerId);
+            if (entry) {
+                entry.rank = Math.max(1, parseInt(rankVal, 10) || 1);
+                saveState();
+                renderActivePodsContainer();
+            }
+        }
+
+        function removePlayerFromPod(podId, playerId) {
+            const pod = state.activePods.find(p => p.id === podId);
+            if (!pod) return;
+            pod.entries = pod.entries.filter(e => e.playerId !== playerId);
+            saveState();
+            renderPodsView();
+        }
+
+        function calcPodRankPoints(podSize, rank) {
+            const n = Math.max(1, Number(podSize) || 1);
+            const r = Math.max(1, Number(rank) || 1);
+            return Math.max(1, n - r + 1);
+        }
+
+        function renderActivePodsContainer() {
+            const container = document.getElementById("active-pods-container");
+            if (!container) return;
+
+            if (!Array.isArray(state.activePods) || state.activePods.length === 0) {
+                container.innerHTML = `
+                    <div class="rounded-xl border border-dashed border-slate-700 p-6 text-center text-xs sm:text-sm text-slate-400">
+                        Aucun pod actif. Sélectionne les joueurs présents à gauche et clique sur <strong>Tirage aléatoire (Pods égaux)</strong>.
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = state.activePods.map(pod => {
+                const podSize = Math.max(1, (pod.entries || []).length);
+                const availablePlayers = state.players.filter(pl => !(pod.entries || []).some(e => e.playerId === pl.id));
+
+                return `
+                    <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+                            <span class="font-bold text-sm text-indigo-300">${escapeHtml(pod.name)} <span class="text-xs text-slate-400">(${pod.entries.length} joueur(s))</span></span>
+                            ${availablePlayers.length > 0 ? `
+                                <select onchange="addPlayerToPod('${escapeJs(pod.id)}', this.value); this.value='';" class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-200">
+                                    <option value="">+ Ajouter un joueur...</option>
+                                    ${availablePlayers.map(pl => `<option value="${escapeJs(pl.id)}">${escapeHtml(pl.name)}</option>`).join("")}
+                                </select>
+                            ` : ""}
+                        </div>
+
+                        <div class="space-y-2">
+                            ${(pod.entries || []).map(entry => {
+                                const pl = state.players.find(x => x.id === entry.playerId);
+                                if (!pl) return "";
+                                const ptsPreview = calcPodRankPoints(podSize, entry.rank);
+                                return `
+                                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800/90 bg-slate-900/90 px-3 py-2 text-xs sm:text-sm">
+                                        <span class="font-semibold text-white">${escapeHtml(pl.name)} <span class="text-xs text-slate-400">(${escapeHtml(pl.deckName || pl.preconName || "")})</span></span>
+                                        <div class="flex items-center gap-2">
+                                            <label class="text-xs text-slate-400">Place :</label>
+                                            <select onchange="updatePodEntryRank('${escapeJs(pod.id)}', '${escapeJs(pl.id)}', this.value)" class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white">
+                                                ${Array.from({ length: podSize }, (_, idx) => idx + 1).map(pos => `
+                                                    <option value="${pos}" ${Number(entry.rank) === pos ? "selected" : ""}>${pos === 1 ? "1er" : `${pos}e`}</option>
+                                                `).join("")}
+                                            </select>
+                                            <span class="rounded-md bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-xs font-bold text-amber-300">+${ptsPreview} pts</span>
+                                            <button onclick="removePlayerFromPod('${escapeJs(pod.id)}', '${escapeJs(pl.id)}')" class="text-xs text-rose-400 hover:text-rose-300 px-1">✕</button>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join("")}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function submitPodsResults() {
+            const validPods = (state.activePods || []).filter(p => Array.isArray(p.entries) && p.entries.length > 0);
+            if (validPods.length === 0) {
+                showToast("Ajoute au moins un joueur dans un pod avant de valider.");
+                return;
+            }
+
+            const recordedPods = [];
+            for (const pod of validPods) {
+                const podSize = pod.entries.length;
+                const podResults = [];
+                for (const entry of pod.entries) {
+                    const pl = state.players.find(x => x.id === entry.playerId);
+                    if (!pl) continue;
+                    const pts = calcPodRankPoints(podSize, entry.rank);
+                    pl.points = (Number(pl.points) || 0) + pts;
+                    pl.gamesPlayed = (Number(pl.gamesPlayed) || 0) + 1;
+                    if (Number(entry.rank) === 1) {
+                        pl.wins = (Number(pl.wins) || 0) + 1;
+                    }
+                    podResults.push({
+                        playerId: pl.id,
+                        playerName: pl.name,
+                        rank: Number(entry.rank) || 1,
+                        points: pts
+                    });
+                }
+                recordedPods.push({
+                    name: pod.name,
+                    size: podSize,
+                    results: podResults
+                });
+            }
+
+            state.matches.unshift({
+                id: `m_${Date.now()}`,
+                week: Number(state.currentWeek) || 0,
+                date: new Date().toLocaleDateString("fr-CA"),
+                gamesCount: recordedPods.length,
+                pods: recordedPods
+            });
+
+            saveState();
+            renderAll();
+            showToast(`Résultats enregistrés pour ${recordedPods.length} pod(s) !`);
+        }
+
+        function renderMatchHistory() {
+            const box = document.getElementById("match-history-list");
+            if (!box) return;
+
+            if (!Array.isArray(state.matches) || state.matches.length === 0) {
+                box.innerHTML = `<p class="text-xs text-slate-400">Aucune partie enregistrée pour l'instant.</p>`;
+                return;
+            }
+
+            box.innerHTML = state.matches.map(m => `
+                <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 space-y-2">
+                    <div class="flex items-center justify-between text-xs text-slate-400">
+                        <span class="font-bold text-slate-200">Semaine ${Number(m.week) || 0} • ${escapeHtml(m.date || "")}</span>
+                        <span>${Number(m.gamesCount) || 1} pod(s)</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        ${(m.pods || []).map(pod => `
+                            <div class="rounded-lg border border-slate-800/80 bg-slate-900/70 p-2.5 text-xs space-y-1">
+                                <div class="font-bold text-indigo-300">${escapeHtml(pod.name)} (${pod.size} joueurs)</div>
+                                ${(pod.results || []).map(r => `
+                                    <div class="flex items-center justify-between text-slate-200">
+                                        <span>${r.rank === 1 ? "1er" : `${r.rank}e`} — ${escapeHtml(r.playerName)}</span>
+                                        <span class="font-bold text-amber-300">+${r.points} pts</span>
+                                    </div>
+                                `).join("")}
+                            </div>
+                        `).join("")}
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        function renderPodsView() {
+            const listEl = document.getElementById("attendance-list");
+            const summaryEl = document.getElementById("attendance-summary");
+            if (listEl) {
+                if (state.players.length === 0) {
+                    listEl.innerHTML = `<p class="text-xs text-slate-400">Inscris des joueurs pour gérer les présences.</p>`;
+                } else {
+                    listEl.innerHTML = state.players.map(p => `
+                        <label class="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs sm:text-sm cursor-pointer hover:border-slate-700">
+                            <span class="flex items-center gap-2.5">
+                                <input type="checkbox" ${p.present ? "checked" : ""} onchange="toggleAttendance('${escapeJs(p.id)}')" class="h-4 w-4 rounded accent-emerald-500" />
+                                <span class="font-semibold text-white">${escapeHtml(p.name)}</span>
+                            </span>
+                            <span class="text-xs text-slate-400 truncate max-w-[140px]">${escapeHtml(p.deckName || p.preconName || "")}</span>
+                        </label>
+                    `).join("");
+                }
+            }
+
+            if (summaryEl) {
+                const presentCount = state.players.filter(p => Boolean(p.present)).length;
+                const sizes = computeEqualPodSizes(presentCount);
+                const sizesText = sizes.length ? ` (${sizes.join(" + ")} joueurs)` : "";
+                summaryEl.textContent = `${presentCount} présent(s)${sizesText}`;
+            }
+
+            renderActivePodsContainer();
+            renderMatchHistory();
+        }
+
+        function renderSettingsView() {
+            document.getElementById("cfg-league-name").value = state.leagueName || "";
+            document.getElementById("cfg-week").value = Number(state.currentWeek) || 0;
+            document.getElementById("cfg-start-budget").value = Number(state.startingBudget) || 0;
+            document.getElementById("cfg-weekly-budget").value = Number(state.weeklyBudget) || 0;
+        }
+
+        function saveLeagueSettings() {
+            if (!isCurrentUserAdmin()) {
+                showToast("Action réservée aux administrateurs.");
+                return;
+            }
+            const nameVal = (document.getElementById("cfg-league-name")?.value || "").trim();
+            const weekVal = Math.max(0, parseInt(document.getElementById("cfg-week")?.value, 10) || 0);
+            const startVal = Math.max(0, Number(document.getElementById("cfg-start-budget")?.value) || 0);
+            const weeklyVal = Math.max(0, Number(document.getElementById("cfg-weekly-budget")?.value) || 0);
+
+            state.leagueName = nameVal || "Ligue Precon Commander";
+            state.currentWeek = weekVal;
+            state.startingBudget = Math.round(startVal * 100) / 100;
+            state.weeklyBudget = Math.round(weeklyVal * 100) / 100;
+
+            saveState();
+            renderAll();
+            showToast("Paramètres de la ligue enregistrés.");
+        }
+
+        async function downloadOfficialPrecons() {
+            if (!isCurrentUserAdmin()) {
+                showToast("Action réservée aux administrateurs.");
+                return;
+            }
+            const btn = document.getElementById("btn-download-precons");
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = "Téléchargement en cours...";
+            }
+            try {
+                const resp = await fetch(MTGJSON_DECK_LIST_URL);
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const json = await resp.json();
+                const rawDecks = Array.isArray(json?.data) ? json.data : [];
+                const commanderOnly = rawDecks
+                    .filter(d => isCommanderPreconDeck(d))
+                    .map((d, idx) => {
+                        const uniqueId = String(d.fileName || `${d.code || "DECK"}_${idx}`);
+                        const deckName = String(d.name || uniqueId).trim();
+                        const cmdName = extractCommanderFromDeck(d);
+                        return {
+                            id: uniqueId,
+                            code: uniqueId,
+                            fileName: String(d.fileName || ""),
+                            name: deckName,
+                            setCode: String(d.code || ""),
+                            commander: cmdName && normalizeSearchText(cmdName) !== normalizeSearchText(deckName) ? cmdName : "",
+                            releaseDate: String(d.releaseDate || "")
+                        };
+                    });
+
+                if (commanderOnly.length > 0) {
+                    preconLibrary = commanderOnly;
+                    savePreconLibrary(preconLibrary);
+                    selectedEnrollPreconCode = preconLibrary[0].id;
+                    renderAll();
+                    renderEnrollPreconList();
+                    showToast(`${commanderOnly.length} Precons officiels MTGJSON chargés !`);
+                } else {
+                    showToast("Aucun deck Commander trouvé dans la réponse MTGJSON.");
+                }
+            } catch (err) {
+                showToast(`Impossible de télécharger les Precons MTGJSON (${err.message}).`);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = "Télécharger tous les Precons officiels (MTGJSON)";
+                }
+            }
+        }
+
+        function exportLeagueJson() {
+            const payload = JSON.stringify(state, null, 2);
+            const blob = new Blob([payload], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `ligue-precon-semaine-${Number(state.currentWeek) || 0}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("Sauvegarde .json exportée.");
+        }
+
+        function importLeagueJson(event) {
+            if (!isCurrentUserAdmin()) {
+                showToast("Action réservée aux administrateurs.");
+                if (event?.target) event.target.value = "";
+                return;
+            }
+            const file = event?.target?.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(String(reader.result || "{}"));
+                    state = {
+                        ...createZeroState(),
+                        ...parsed,
+                        pointsScale: { ...createZeroState().pointsScale, ...(parsed.pointsScale || {}) },
+                        players: sanitizeNonAdminPlayers(parsed.players),
+                        matches: Array.isArray(parsed.matches) ? parsed.matches : [],
+                        activePods: Array.isArray(parsed.activePods) ? parsed.activePods : []
+                    };
+                    selectedPlayerId = state.players[0]?.id || null;
+                    saveState();
+                    renderAll();
+                    showToast("Données de la ligue importées.");
+                } catch (_) {
+                    showToast("Fichier JSON invalide.");
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = "";
+        }
+
+        function resetLeagueToZero() {
+            if (!isCurrentUserAdmin()) {
+                showToast("Action réservée aux administrateurs.");
+                return;
+            }
+            state = createZeroState();
+            selectedPlayerId = null;
+            saveState();
+            renderAll();
+            showToast("Ligue et paramètres remis à zéro.");
+        }
+
+        function renderAll() {
+            state.players = sanitizeNonAdminPlayers(state.players);
+            applyAdminAccessControl();
+            renderKpis();
+            renderStandings();
+            renderPlayersView();
+            renderPodsView();
+            renderSettingsView();
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            clearAuthFields();
+            applySessionVisibility();
+            renderAll();
+            loadMtgjsonCommanders(false);
+        });
+    </script>
+</body>
+</html>
