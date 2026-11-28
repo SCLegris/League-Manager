@@ -275,7 +275,7 @@
             </div>
         </section>
 
-        <!-- ONGLET 3 : PODS & MATCHS -->
+        <!-- ONGLET 3 : PODS & MATCHS (ADMIN UNIQUEMENT) -->
         <section id="tab-pods" class="hidden space-y-5">
             <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
@@ -300,7 +300,7 @@
             </div>
         </section>
 
-        <!-- ONGLET 4 : PARAMÈTRES & DONNÉES -->
+        <!-- ONGLET 4 : PARAMÈTRES & DONNÉES (ADMIN UNIQUEMENT) -->
         <section id="tab-settings" class="hidden space-y-5">
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 <!-- Règles et Semaine -->
@@ -637,6 +637,16 @@
                 return null;
             }
         }
+
+        window.FIREBASE_CONFIG = {
+            apiKey: "AIzaSyANQdpbW3M_ZnkUwzecS3QRT1zGRp1VJpg",
+            authDomain: "precon-league-2b77e.firebaseapp.com",
+            projectId: "precon-league-2b77e",
+            storageBucket: "precon-league-2b77e.firebasestorage.app",
+            messagingSenderId: "871652393206",
+            appId: "1:871652393206:web:864cada8a9fac31d83ecd7",
+            measurementId: "G-NCZM3Q5TZG"
+        };
 
         function resolveFirebaseConfig() {
             if (typeof __firebase_config !== "undefined" && __firebase_config) {
@@ -1092,10 +1102,13 @@
             document.getElementById("main-app").classList.remove("hidden");
             if (!currentSession.isAdmin) {
                 selectedDeckPlayerId = currentSession.id;
-            } else if (!selectedDeckPlayerId && state.players.length > 0) {
-                selectedDeckPlayerId = state.players[0].id;
+                switchTab("standings");
+            } else {
+                if (!selectedDeckPlayerId && state.players.length > 0) {
+                    selectedDeckPlayerId = state.players[0].id;
+                }
+                renderAll();
             }
-            renderAll();
         }
 
         function logoutUser() {
@@ -1106,6 +1119,11 @@
         }
 
         function switchTab(tabName) {
+            const isAdmin = Boolean(currentSession?.isAdmin);
+            if (!isAdmin && (tabName === "pods" || tabName === "settings")) {
+                tabName = "standings";
+            }
+
             const tabs = ["standings", "deck", "pods", "settings"];
             tabs.forEach(t => {
                 const sec = document.getElementById(`tab-${t}`);
@@ -1135,10 +1153,31 @@
             if (isAdmin) enrollBtn.classList.remove("hidden");
             else enrollBtn.classList.add("hidden");
 
+            const navPods = document.getElementById("nav-pods");
+            const navSettings = document.getElementById("nav-settings");
+            const tabPods = document.getElementById("tab-pods");
+            const tabSettings = document.getElementById("tab-settings");
+
+            if (isAdmin) {
+                navPods.classList.remove("hidden");
+                navSettings.classList.remove("hidden");
+            } else {
+                navPods.classList.add("hidden");
+                navSettings.classList.add("hidden");
+                tabPods.classList.add("hidden");
+                tabSettings.classList.add("hidden");
+                if (!tabPods.classList.contains("hidden") || !tabSettings.classList.contains("hidden")) {
+                    switchTab("standings");
+                    return;
+                }
+            }
+
             renderStandings();
             renderDeckManager();
-            renderPods();
-            renderSettings();
+            if (isAdmin) {
+                renderPods();
+                renderSettings();
+            }
         }
 
         function renderStandings() {
@@ -1273,7 +1312,6 @@
             document.getElementById("dm-precon-subtitle").textContent = `${player.preconName} • Identité couleur : ${(player.colorIdentity && player.colorIdentity.length > 0) ? player.colorIdentity.join(", ") : "Incolore (C)"}`;
             document.getElementById("dm-budget-remaining").textContent = formatCAD(getPlayerRemainingBudget(player));
 
-            // Menu déroulant Carte retirée du deck (OUT)
             const outSelect = document.getElementById("swap-card-out-select");
             const prevOut = outSelect.value;
             const nonCommanders = (player.decklist || [])
@@ -1283,7 +1321,6 @@
             outSelect.innerHTML = `<option value="">-- Choisir dans le deck --</option>` +
                 nonCommanders.map(c => `<option value="${escapeAttr(c.name)}" ${c.name === prevOut ? "selected" : ""}>${escapeHtml(c.name)} (${c.count}x)</option>`).join("");
 
-            // Pool de cartes réutilisables (réintégration à 0.00$)
             const poolListEl = document.getElementById("dm-reusable-pool-list");
             const pool = player.reusablePool || [];
             document.getElementById("dm-pool-count").textContent = String(pool.length);
@@ -1303,7 +1340,6 @@
                 `).join("");
             }
 
-            // Historique des swaps
             const historyEl = document.getElementById("dm-swap-history");
             const history = [...(player.swapHistory || [])].reverse();
             if (history.length === 0) {
@@ -1321,7 +1357,6 @@
                 `).join("");
             }
 
-            // Liste des cartes du deck
             const filterText = normalizeSearchText(document.getElementById("dm-deck-search")?.value || "");
             const totalCards = (player.decklist || []).reduce((acc, c) => acc + (Number(c.count) || 1), 0);
             document.getElementById("dm-deck-total-count").textContent = String(totalCards);
@@ -1487,7 +1522,6 @@
                 return;
             }
 
-            // Retirer 1 exemplaire de cardOut du deck
             const outIdx = player.decklist.findIndex(c => !c.isCommander && c.name === cardOut);
             if (outIdx === -1) {
                 showNotice("Erreur decklist", "La carte sélectionnée à retirer est introuvable dans le deck.");
@@ -1500,11 +1534,9 @@
                 player.decklist.splice(outIdx, 1);
             }
 
-            // Envoyer cardOut dans le Pool de cartes réutilisables
             player.reusablePool = player.reusablePool || [];
             player.reusablePool.push(cardOut);
 
-            // Ajouter validation.name dans le deck
             const existingIn = player.decklist.find(c => !c.isCommander && c.name.toLowerCase() === validation.name.toLowerCase());
             if (existingIn) {
                 existingIn.count = (Number(existingIn.count) || 1) + 1;
@@ -1536,7 +1568,6 @@
             renderAll();
         }
 
-        // MODALE RÉINTÉGRATION DEPUIS POOL (1 POUR 1 POUR MAINTENIR 100 CARTES)
         function openReintegrateModal(poolIndex) {
             const player = getActiveDeckPlayer();
             if (!player || !player.reusablePool || !player.reusablePool[poolIndex]) return;
@@ -1591,18 +1622,15 @@
             const outIdx = player.decklist.findIndex(c => !c.isCommander && c.name === cardOutName);
             if (outIdx === -1) return;
 
-            // Retirer cardOut du deck
             if ((Number(player.decklist[outIdx].count) || 1) > 1) {
                 player.decklist[outIdx].count -= 1;
             } else {
                 player.decklist.splice(outIdx, 1);
             }
 
-            // Retirer cardIn du pool et y placer cardOut
             player.reusablePool.splice(poolIndex, 1);
             player.reusablePool.push(cardOutName);
 
-            // Réintégrer cardIn dans le deck à 0.00$
             const existingIn = player.decklist.find(c => !c.isCommander && c.name.toLowerCase() === cardInName.toLowerCase());
             if (existingIn) {
                 existingIn.count = (Number(existingIn.count) || 1) + 1;
@@ -1629,7 +1657,6 @@
             renderAll();
         }
 
-        // APERÇU SCRYFALL AU SURVOL (300px)
         async function showScryfallCardHover(event, cardName) {
             const popup = document.getElementById("scryfall-hover-card");
             const img = document.getElementById("scryfall-hover-img");
@@ -1686,8 +1713,8 @@
             if (popup) popup.classList.add("hidden");
         }
 
-        // PODS & MATCHS
         function generatePods() {
+            if (!currentSession?.isAdmin) return;
             if (state.players.length < 2) {
                 showNotice("Joueurs insuffisants", "Il faut au moins 2 joueurs inscrits pour générer des pods.");
                 return;
@@ -1709,6 +1736,7 @@
         }
 
         function recordPodWinner(podId, winnerId) {
+            if (!currentSession?.isAdmin) return;
             const pod = state.pods.find(p => p.id === podId);
             if (!pod || pod.winnerId) return;
 
@@ -1739,6 +1767,7 @@
         }
 
         function advanceWeek() {
+            if (!currentSession?.isAdmin) return;
             state.settings.currentWeek = (Number(state.settings.currentWeek) || 1) + 1;
             saveState();
             renderAll();
@@ -1799,7 +1828,6 @@
             }
         }
 
-        // INSCRIPTION JOUEUR PAR ADMIN (AVEC IMPORT AUTOMATIQUE DE LA DECKLIST)
         function openEnrollModal() {
             if (!currentSession?.isAdmin) return;
             document.getElementById("enroll-player-name").value = "";
@@ -1863,7 +1891,6 @@
             }
         }
 
-        // PARAMÈTRES & MOTS DE PASSE ADMIN
         function renderSettings() {
             const isAdmin = Boolean(currentSession?.isAdmin);
             document.getElementById("set-current-week").value = state.settings.currentWeek;
@@ -1927,6 +1954,7 @@
         }
 
         function exportLeagueJSON() {
+            if (!currentSession?.isAdmin) return;
             const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
@@ -1937,6 +1965,7 @@
         }
 
         function importLeagueJSON(event) {
+            if (!currentSession?.isAdmin) return;
             const file = event.target.files?.[0];
             if (!file) return;
             const reader = new FileReader();
@@ -1993,7 +2022,6 @@
             return String(str || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         }
 
-        // Exposition globale pour les gestionnaires onclick/oninput HTML
         Object.assign(window, {
             switchAuthTab,
             handleLogin,
@@ -2033,7 +2061,6 @@
             confirmNoticeModal
         });
 
-        // Initialisation au démarrage
         populateAllPreconSelects();
         initCloudSync();
         refreshPreconLibrary(false);
