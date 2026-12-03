@@ -481,6 +481,7 @@
                     <div class="flex flex-wrap gap-2">
                         <button type="button" onclick="selectAllPodPlayers(true)" class="rounded-xl border border-stone-700 bg-stone-800/80 px-3 py-2 text-xs font-semibold text-stone-200 hover:bg-stone-700">Tous présents</button>
                         <button type="button" onclick="selectAllPodPlayers(false)" class="rounded-xl border border-stone-700 bg-stone-800/80 px-3 py-2 text-xs font-semibold text-stone-200 hover:bg-stone-700">Tout décocher</button>
+                        <button type="button" onclick="createManualPod()" class="rounded-xl border border-sky-400/40 bg-sky-500/15 px-4 py-2 text-xs sm:text-sm font-bold text-sky-200 hover:bg-sky-500/25">Créer un pod manuellement</button>
                         <button type="button" onclick="generatePods()" class="mtg-gold-btn rounded-xl px-4 py-2 text-xs sm:text-sm">Générer les pods</button>
                         <button type="button" onclick="advanceWeek()" class="rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-2 text-xs sm:text-sm font-bold text-amber-200 hover:bg-amber-500/25">Semaine suivante</button>
                     </div>
@@ -493,9 +494,20 @@
             </div>
 
             <div id="pods-container" class="grid gap-5 md:grid-cols-2"></div>
+
+            <!-- Historique des parties validées avec option d'annulation -->
+            <div class="mtg-panel rounded-2xl p-4 sm:p-6">
+                <div class="mb-3 flex items-center justify-between">
+                    <div>
+                        <h3 class="font-mtg text-base sm:text-lg font-bold text-amber-300">Historique des parties enregistrées</h3>
+                        <p class="text-xs text-stone-400">En cas d'erreur, tu peux annuler une partie pour retirer automatiquement les points et statistiques attribués.</p>
+                    </div>
+                </div>
+                <div id="match-history-list" class="space-y-2.5"></div>
+            </div>
         </section>
 
-        <!-- Onglet 4 : Statistiques (Admin) -->
+        <!-- Onglet 4 : Statistiques -->
         <section id="view-stats" class="tab-view hidden space-y-6">
             <div id="stats-highlights" class="grid gap-4 md:grid-cols-2"></div>
 
@@ -527,7 +539,7 @@
                 <div class="mtg-panel rounded-2xl p-5 sm:p-6">
                     <h2 class="font-mtg text-lg font-bold text-amber-300">Paramètres de la Ligue</h2>
                     <form onsubmit="saveLeagueSettings(event)" class="mt-4 space-y-4">
-                        <div class="grid gap-4 sm:grid-cols-2">
+                        <div class="grid gap-4 sm:grid-cols-3">
                             <div>
                                 <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Budget initial ($)</label>
                                 <input id="setting-starting-budget" type="number" step="0.5" min="0" required
@@ -538,7 +550,13 @@
                                 <input id="setting-weekly-budget" type="number" step="0.5" min="0" required
                                        class="mt-1 w-full rounded-xl border border-stone-700 bg-stone-900/90 px-3.5 py-2 text-sm text-white focus:border-amber-400 focus:outline-none" />
                             </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Cartes max / semaine</label>
+                                <input id="setting-weekly-card-limit" type="number" step="1" min="0" required
+                                       class="mt-1 w-full rounded-xl border border-stone-700 bg-stone-900/90 px-3.5 py-2 text-sm text-white focus:border-amber-400 focus:outline-none" />
+                            </div>
                         </div>
+                        <p class="text-[11px] text-stone-400">Mets <strong>0</strong> pour ne pas imposer de limite de cartes par semaine.</p>
                         <button type="submit" class="mtg-gold-btn rounded-xl px-5 py-2.5 text-sm">Enregistrer les paramètres</button>
                     </form>
                 </div>
@@ -556,6 +574,67 @@
                             Réinitialiser la ligue
                         </button>
                     </div>
+                </div>
+            </div>
+
+            <!-- Gestion des joueurs par l'administrateur -->
+            <div class="grid gap-6 lg:grid-cols-2">
+                <div class="mtg-panel rounded-2xl p-5 sm:p-6">
+                    <h2 class="font-mtg text-lg font-bold text-amber-300">Ajouter un joueur</h2>
+                    <p class="mt-1 text-xs text-stone-400">Crée un compte joueur directement depuis l'interface administrateur.</p>
+                    <form id="admin-add-player-form" onsubmit="handleAdminAddPlayer(event)" class="mt-4 space-y-3.5">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Identifiant</label>
+                                <input id="admin-player-username" type="text" required placeholder="ex. lucas"
+                                       class="mt-1 w-full rounded-xl border border-stone-700 bg-stone-900/90 px-3 py-2 text-sm text-white placeholder-stone-500 focus:border-amber-400 focus:outline-none" />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Nom affiché</label>
+                                <input id="admin-player-name" type="text" required placeholder="Lucas"
+                                       class="mt-1 w-full rounded-xl border border-stone-700 bg-stone-900/90 px-3 py-2 text-sm text-white placeholder-stone-500 focus:border-amber-400 focus:outline-none" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Mot de passe</label>
+                            <input id="admin-player-password" type="password" required placeholder="Mot de passe du joueur"
+                                   class="mt-1 w-full rounded-xl border border-stone-700 bg-stone-900/90 px-3 py-2 text-sm text-white placeholder-stone-500 focus:border-amber-400 focus:outline-none" />
+                        </div>
+                        <div class="relative">
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Rechercher un Deck Precon (MTGJSON)</label>
+                            <input id="admin-precon-search" type="text" autocomplete="off"
+                                   oninput="handlePreconSearchInput('admin', this.value)"
+                                   onfocus="handlePreconSearchInput('admin', this.value)"
+                                   placeholder="Tape le nom d'un precon ou commandant..."
+                                   class="mt-1 w-full rounded-xl border border-stone-700 bg-stone-900/90 px-3 py-2 text-sm text-white placeholder-stone-500 focus:border-amber-400 focus:outline-none" />
+                            <div id="admin-precon-results" class="hidden absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-amber-400/35 bg-stone-900 shadow-2xl"></div>
+                            <p id="admin-precon-status" class="mt-1 text-[11px] text-stone-400"></p>
+                        </div>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Commandant</label>
+                                <input id="admin-commander" type="text" required placeholder="Nom du commandant"
+                                       class="mt-1 w-full rounded-xl border border-stone-700 bg-stone-900/90 px-3 py-2 text-sm text-white placeholder-stone-500 focus:border-amber-400 focus:outline-none" />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Nom du Precon</label>
+                                <input id="admin-precon" type="text" required placeholder="Nom du precon"
+                                       class="mt-1 w-full rounded-xl border border-stone-700 bg-stone-900/90 px-3 py-2 text-sm text-white placeholder-stone-500 focus:border-amber-400 focus:outline-none" />
+                            </div>
+                        </div>
+                        <button type="submit" class="mtg-gold-btn w-full rounded-xl py-2.5 text-sm">Ajouter le joueur</button>
+                    </form>
+                </div>
+
+                <div class="mtg-panel rounded-2xl p-5 sm:p-6 flex flex-col">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h2 class="font-mtg text-lg font-bold text-amber-300">Joueurs inscrits</h2>
+                            <p class="mt-1 text-xs text-stone-400">Gère ou supprime les joueurs de la ligue.</p>
+                        </div>
+                        <span id="admin-players-count" class="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-200">0 joueur</span>
+                    </div>
+                    <div id="admin-players-list" class="mt-4 flex-1 space-y-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
                 </div>
             </div>
         </section>
@@ -590,6 +669,7 @@
             settings: {
                 startingBudget: 15,
                 weeklyBudget: 10,
+                weeklyCardLimit: 0,
                 currentWeek: 1
             },
             players: [],
@@ -700,6 +780,7 @@
                         settings: {
                             startingBudget: Number(parsed.settings?.startingBudget ?? 15),
                             weeklyBudget: Number(parsed.settings?.weeklyBudget ?? 10),
+                            weeklyCardLimit: Number(parsed.settings?.weeklyCardLimit ?? 0),
                             currentWeek: Number(parsed.settings?.currentWeek ?? 1)
                         },
                         players: Array.isArray(parsed.players) ? parsed.players : [],
@@ -776,6 +857,7 @@
                             settings: {
                                 startingBudget: Number(remoteState.settings?.startingBudget ?? 15),
                                 weeklyBudget: Number(remoteState.settings?.weeklyBudget ?? 10),
+                                weeklyCardLimit: Number(remoteState.settings?.weeklyCardLimit ?? 0),
                                 currentWeek: Number(remoteState.settings?.currentWeek ?? 1)
                             },
                             players: Array.isArray(remoteState.players) ? remoteState.players : [],
@@ -833,6 +915,7 @@
                         settings: {
                             startingBudget: Number(parsed.settings?.startingBudget ?? 15),
                             weeklyBudget: Number(parsed.settings?.weeklyBudget ?? 10),
+                            weeklyCardLimit: Number(parsed.settings?.weeklyCardLimit ?? 0),
                             currentWeek: Number(parsed.settings?.currentWeek ?? 1)
                         },
                         players: Array.isArray(parsed.players) ? parsed.players : [],
@@ -877,7 +960,10 @@
         }
 
         async function loadMtgjsonPrecons() {
-            const statuses = [document.getElementById("reg-precon-status")].filter(Boolean);
+            const statuses = [
+                document.getElementById("reg-precon-status"),
+                document.getElementById("admin-precon-status")
+            ].filter(Boolean);
 
             try {
                 if (!mtgjsonPreconCache) {
@@ -1121,12 +1207,12 @@
             const admin = isAdmin();
             document.getElementById("tab-decks").classList.toggle("hidden", admin);
             document.getElementById("tab-pods").classList.toggle("hidden", !admin);
-            document.getElementById("tab-stats").classList.toggle("hidden", !admin);
+            document.getElementById("tab-stats").classList.remove("hidden");
             document.getElementById("tab-settings").classList.toggle("hidden", !admin);
 
             if (admin && activeTab === "decks") {
                 activeTab = "standings";
-            } else if (!admin && (activeTab === "pods" || activeTab === "stats" || activeTab === "settings")) {
+            } else if (!admin && (activeTab === "pods" || activeTab === "settings")) {
                 activeTab = "standings";
             }
 
@@ -1138,7 +1224,7 @@
             if (isAdmin() && tabName === "decks") {
                 tabName = "standings";
             }
-            if (!isAdmin() && (tabName === "pods" || tabName === "stats" || tabName === "settings")) {
+            if (!isAdmin() && (tabName === "pods" || tabName === "settings")) {
                 tabName = "standings";
             }
             activeTab = tabName;
@@ -1451,6 +1537,20 @@
             return Math.max(0, totalAllowed - (Number(player.spentBudget) || 0));
         }
 
+        function getPlayerWeeklySwapsUsed(player) {
+            const weekTag = `Swap S${Math.max(1, Number(state.settings?.currentWeek) || 1)}`;
+            const deckCards = Array.isArray(player?.decklist) ? player.decklist : [];
+            return deckCards
+                .filter(c => !c.isCommander && String(c.source || "") === weekTag)
+                .reduce((sum, c) => sum + (Number(c.count) || 1), 0);
+        }
+
+        function getPlayerRemainingWeeklyCards(player) {
+            const limit = Math.max(0, Number(state.settings?.weeklyCardLimit) || 0);
+            if (limit === 0) return Infinity;
+            return Math.max(0, limit - getPlayerWeeklySwapsUsed(player));
+        }
+
         function renderStandings() {
             const tbody = document.getElementById("standings-tbody");
             const summary = document.getElementById("standings-summary");
@@ -1539,11 +1639,14 @@
             }
 
             const budgetLeft = getPlayerAvailableBudget(player);
+            const weeklyCardLimit = Math.max(0, Number(state.settings?.weeklyCardLimit) || 0);
+            const weeklySwapsUsed = getPlayerWeeklySwapsUsed(player);
+            const weeklyCardsLeft = getPlayerRemainingWeeklyCards(player);
             const deckCards = Array.isArray(player.decklist) ? player.decklist : [];
             const swapPool = Array.isArray(player.swapPool) ? player.swapPool : [];
 
             container.innerHTML = `
-                <div class="grid gap-4 sm:grid-cols-3">
+                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-4">
                         <div class="text-[11px] font-bold uppercase tracking-wider text-stone-400">Commandant</div>
                         <div class="mt-1 font-mtg text-base font-bold text-amber-200">${escapeHtml(player.commander || "—")}</div>
@@ -1553,6 +1656,15 @@
                         <div class="text-[11px] font-bold uppercase tracking-wider text-stone-400">Budget disponible</div>
                         <div class="mt-1 text-xl font-extrabold text-emerald-300">$${budgetLeft.toFixed(2)}</div>
                         <div class="mt-1 text-xs text-stone-400">Dépensé : $${(Number(player.spentBudget) || 0).toFixed(2)}</div>
+                    </div>
+                    <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-4">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-stone-400">Cartes / semaine (S${state.settings.currentWeek})</div>
+                        <div class="mt-1 text-xl font-extrabold ${weeklyCardLimit > 0 && weeklyCardsLeft === 0 ? "text-rose-400" : "text-sky-300"}">
+                            ${weeklyCardLimit > 0 ? `${weeklyCardsLeft} restante${weeklyCardsLeft > 1 ? "s" : ""}` : "Illimité"}
+                        </div>
+                        <div class="mt-1 text-xs text-stone-400">
+                            ${weeklyCardLimit > 0 ? `${weeklySwapsUsed} / ${weeklyCardLimit} utilisée(s) cette semaine` : `${weeklySwapsUsed} swap(s) cette semaine`}
+                        </div>
                     </div>
                     <div class="rounded-xl border border-amber-500/20 bg-stone-950/60 p-4">
                         <div class="text-[11px] font-bold uppercase tracking-wider text-stone-400">Cartes dans le deck</div>
@@ -1574,7 +1686,7 @@
                                         ${deckCards
                                             .filter(c => !c.isCommander)
                                             .sort((a, b) => a.name.localeCompare(b.name))
-                                            .map(c => `<option value="${escapeAttr(c.name)}">${escapeHtml(c.name)} (${Number(c.count) || 1}x)</option>`)
+                                            .map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)} (${Number(c.count) || 1}x)</option>`)
                                             .join("")}
                                     </select>
                                 </div>
@@ -1790,7 +1902,7 @@
                 return;
             }
 
-            const remIdx = player.decklist.findIndex(c => !c.isCommander && c.name === removedCardName);
+            const remIdx = player.decklist.findIndex(c => !c.isCommander && normalizeSearchText(c.name) === normalizeSearchText(removedCardName));
             if (remIdx < 0) {
                 showBanner("La carte à retirer est introuvable dans le deck.", "error");
                 return;
@@ -1799,6 +1911,12 @@
             const budgetLeft = getPlayerAvailableBudget(player);
             if (cost > budgetLeft + 0.001) {
                 showBanner(`Budget insuffisant ($${budgetLeft.toFixed(2)} disponible).`, "error");
+                return;
+            }
+
+            const weeklyCardLimit = Math.max(0, Number(state.settings?.weeklyCardLimit) || 0);
+            if (weeklyCardLimit > 0 && getPlayerRemainingWeeklyCards(player) <= 0) {
+                showBanner(`Limite atteinte : maximum ${weeklyCardLimit} carte(s) d'upgrade pour la Semaine ${state.settings.currentWeek}.`, "error");
                 return;
             }
 
@@ -2108,6 +2226,80 @@
             showBanner(`${newPods.length} pod(s) généré(s) (${sizes.join(", ")} joueurs).`, "success");
         }
 
+        function createManualPod() {
+            if (!isAdmin()) return;
+            const presentIds = state.selectedPodPlayerIds.filter(id => state.players.some(p => p.id === id));
+            if (presentIds.length < 3 || presentIds.length > 5) {
+                showBanner("Pour créer un pod manuellement, coche entre 3 et 5 joueurs présents.", "error");
+                return;
+            }
+
+            const newPod = {
+                id: "pod_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+                week: state.settings.currentWeek,
+                playerIds: [...presentIds],
+                winnerId: presentIds[0] || "",
+                isComboSweep: false,
+                eliminatedOrder: [],
+                submitted: false
+            };
+
+            state.pods.push(newPod);
+            saveState();
+            renderPods();
+            showBanner(`Pod manuel créé (${presentIds.length} joueurs).`, "success");
+        }
+
+        function removePlayerFromPod(podId, playerId) {
+            if (!isAdmin()) return;
+            const pod = state.pods.find(p => p.id === podId);
+            if (!pod || pod.submitted) return;
+            if ((pod.playerIds || []).length <= 3) {
+                showBanner("Un pod doit contenir au minimum 3 joueurs.", "error");
+                return;
+            }
+
+            pod.playerIds = pod.playerIds.filter(id => id !== playerId);
+            pod.eliminatedOrder = (pod.eliminatedOrder || []).filter(id => id && id !== playerId);
+            if (pod.winnerId === playerId) {
+                pod.winnerId = pod.playerIds[0] || "";
+            }
+            saveState();
+            renderPods();
+        }
+
+        function addPlayerToPod(podId, playerId) {
+            if (!isAdmin() || !playerId) return;
+            const pod = state.pods.find(p => p.id === podId);
+            if (!pod || pod.submitted) return;
+            if ((pod.playerIds || []).length >= 5) {
+                showBanner("Un pod peut contenir au maximum 5 joueurs.", "error");
+                return;
+            }
+            if (pod.playerIds.includes(playerId)) return;
+
+            pod.playerIds.push(playerId);
+            if (!pod.winnerId) {
+                pod.winnerId = playerId;
+            }
+            saveState();
+            renderPods();
+        }
+
+        function deleteDraftPod(podId) {
+            if (!isAdmin()) return;
+            const pod = state.pods.find(p => p.id === podId);
+            if (!pod) return;
+            if (pod.submitted) {
+                showBanner("Annule d'abord la partie validée avant de supprimer ce pod.", "error");
+                return;
+            }
+            state.pods = state.pods.filter(p => p.id !== podId);
+            saveState();
+            renderPods();
+            showBanner("Pod supprimé.", "info");
+        }
+
         function advanceWeek() {
             if (!isAdmin()) return;
             state.settings.currentWeek = (Number(state.settings.currentWeek) || 1) + 1;
@@ -2194,8 +2386,10 @@
                 }
             });
 
+            const matchId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
             state.matchHistory.unshift({
-                id: "m_" + Date.now(),
+                id: matchId,
+                podId: pod.id,
                 week: pod.week || state.settings.currentWeek,
                 winnerId: winner.id,
                 winnerName: winner.name,
@@ -2211,15 +2405,68 @@
             });
 
             pod.submitted = true;
+            pod.matchId = matchId;
             saveState();
             renderAll();
             showBanner(`Résultat enregistré : victoire de ${winner.name} (${pointsAwarded.get(winner.id)} pts).`, "success");
+        }
+
+        function cancelSubmittedMatch(matchId, podId = null) {
+            if (!isAdmin()) return;
+            const matchIdx = state.matchHistory.findIndex(m =>
+                (matchId && m.id === matchId) || (podId && m.podId === podId)
+            );
+            const linkedPod = state.pods.find(p =>
+                (podId && p.id === podId) || (matchId && p.matchId === matchId)
+            );
+
+            if (matchIdx < 0 && !linkedPod) {
+                showBanner("Partie introuvable.", "error");
+                return;
+            }
+
+            const matchRecord = matchIdx >= 0 ? state.matchHistory[matchIdx] : null;
+            const summaryLabel = matchRecord
+                ? `Semaine ${matchRecord.week} — Victoire de ${matchRecord.winnerName}`
+                : "ce pod";
+
+            requestConfirmation(
+                "Annuler la partie",
+                `Annuler ${summaryLabel} ? Les points, victoires et parties jouées attribués lors de cette partie seront retirés.`,
+                () => {
+                    if (matchRecord && Array.isArray(matchRecord.results)) {
+                        matchRecord.results.forEach(res => {
+                            const player = state.players.find(p => p.id === res.playerId);
+                            if (!player) return;
+                            player.matchesPlayed = Math.max(0, (Number(player.matchesPlayed) || 0) - 1);
+                            player.points = Math.max(0, (Number(player.points) || 0) - (Number(res.points) || 0));
+                            if (res.isWinner) {
+                                player.wins = Math.max(0, (Number(player.wins) || 0) - 1);
+                            }
+                        });
+                    }
+
+                    if (matchIdx >= 0) {
+                        state.matchHistory.splice(matchIdx, 1);
+                    }
+
+                    if (linkedPod) {
+                        linkedPod.submitted = false;
+                        delete linkedPod.matchId;
+                    }
+
+                    saveState();
+                    renderAll();
+                    showBanner("Partie annulée et statistiques restaurées.", "info");
+                }
+            );
         }
 
         function renderPods() {
             if (!isAdmin()) return;
             const attEl = document.getElementById("pod-attendance-list");
             const container = document.getElementById("pods-container");
+            const historyEl = document.getElementById("match-history-list");
             if (!attEl || !container) return;
 
             if (state.players.length === 0) {
@@ -2239,93 +2486,162 @@
             if (!Array.isArray(state.pods) || state.pods.length === 0) {
                 container.innerHTML = `
                     <div class="mtg-panel md:col-span-2 rounded-2xl p-8 text-center text-sm text-stone-400">
-                        Aucun pod actif. Sélectionne les joueurs présents puis clique sur <strong>Générer les pods</strong>.
+                        Aucun pod actif. Sélectionne les joueurs présents puis clique sur <strong>Générer les pods</strong> ou <strong>Créer un pod manuellement</strong>.
                     </div>
                 `;
-                return;
-            }
+            } else {
+                container.innerHTML = state.pods.map((pod, podIdx) => {
+                    const podPlayers = pod.playerIds
+                        .map(id => state.players.find(p => p.id === id))
+                        .filter(Boolean);
+                    const availableToAdd = state.players.filter(p => !pod.playerIds.includes(p.id));
+                    const opponentsCount = Math.max(0, podPlayers.length - 1);
+                    const winnerPts = pod.isComboSweep ? opponentsCount + 1 : opponentsCount;
 
-            container.innerHTML = state.pods.map((pod, podIdx) => {
-                const podPlayers = pod.playerIds
-                    .map(id => state.players.find(p => p.id === id))
-                    .filter(Boolean);
-                const opponentsCount = Math.max(0, podPlayers.length - 1);
-                const winnerPts = pod.isComboSweep ? opponentsCount + 1 : opponentsCount;
+                    const usedByOtherElimSlots = new Set((pod.eliminatedOrder || []).filter(Boolean));
 
-                const usedByOtherElimSlots = new Set((pod.eliminatedOrder || []).filter(Boolean));
+                    const elimSelectorsHtml = pod.isComboSweep
+                        ? `<div class="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                               Mode Combo / Victoire activé : seul le gagnant est requis (il marque <strong>${winnerPts} pts</strong>).
+                           </div>`
+                        : Array.from({ length: opponentsCount }).map((_, slotIdx) => {
+                            const currentVal = (pod.eliminatedOrder || [])[slotIdx] || "";
+                            const available = podPlayers.filter(p =>
+                                p.id !== pod.winnerId && (p.id === currentVal || !usedByOtherElimSlots.has(p.id))
+                            );
+                            return `
+                                <div>
+                                    <label class="block text-xs font-semibold text-stone-400">
+                                        ${slotIdx + 1}${slotIdx === 0 ? "er" : "e"} à mourir <span class="text-amber-300">(${slotIdx} pt${slotIdx > 1 ? "s" : ""})</span>
+                                    </label>
+                                    <select ${pod.submitted ? "disabled" : ""}
+                                            onchange="updatePodDraft('${escapeAttr(pod.id)}', 'elim_${slotIdx}', this.value)"
+                                            class="mt-1 w-full rounded-xl border border-stone-700 bg-stone-900 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none disabled:opacity-60">
+                                        <option value="">-- Choisir un joueur --</option>
+                                        ${available.map(p => `<option value="${escapeAttr(p.id)}" ${p.id === currentVal ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
+                                    </select>
+                                </div>
+                            `;
+                        }).join("");
 
-                const elimSelectorsHtml = pod.isComboSweep
-                    ? `<div class="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-                           Mode Combo / Victoire activé : seul le gagnant est requis (il marque <strong>${winnerPts} pts</strong>).
-                       </div>`
-                    : Array.from({ length: opponentsCount }).map((_, slotIdx) => {
-                        const currentVal = (pod.eliminatedOrder || [])[slotIdx] || "";
-                        const available = podPlayers.filter(p =>
-                            p.id !== pod.winnerId && (p.id === currentVal || !usedByOtherElimSlots.has(p.id))
-                        );
-                        return `
+                    const editPodPlayersHtml = !pod.submitted
+                        ? `
+                            <div class="rounded-xl border border-stone-800 bg-stone-950/60 p-3 space-y-2.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-stone-400">Composition du pod (3 à 5 joueurs)</span>
+                                    <button type="button" onclick="deleteDraftPod('${escapeAttr(pod.id)}')"
+                                            class="rounded-lg border border-rose-500/35 bg-rose-950/40 px-2 py-0.5 text-[11px] font-semibold text-rose-200 hover:bg-rose-900/50">
+                                        Supprimer le pod
+                                    </button>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${podPlayers.map(p => `
+                                        <span class="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-100">
+                                            ${escapeHtml(p.name)}
+                                            ${podPlayers.length > 3
+                                                ? `<button type="button" onclick="removePlayerFromPod('${escapeAttr(pod.id)}', '${escapeAttr(p.id)}')" title="Retirer du pod" class="text-rose-300 hover:text-rose-200 font-bold">×</button>`
+                                                : ""
+                                            }
+                                        </span>
+                                    `).join("")}
+                                </div>
+                                ${podPlayers.length < 5 && availableToAdd.length > 0
+                                    ? `
+                                        <div class="flex gap-2">
+                                            <select id="add-player-pod-${escapeAttr(pod.id)}"
+                                                    class="w-full rounded-xl border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none">
+                                                <option value="">+ Ajouter un joueur à ce pod...</option>
+                                                ${availableToAdd.map(p => `<option value="${escapeAttr(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.commander || "Precon")})</option>`).join("")}
+                                            </select>
+                                            <button type="button"
+                                                    onclick="addPlayerToPod('${escapeAttr(pod.id)}', document.getElementById('add-player-pod-${escapeAttr(pod.id)}').value)"
+                                                    class="shrink-0 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/25">
+                                                Ajouter
+                                            </button>
+                                        </div>
+                                    `
+                                    : ""
+                                }
+                            </div>
+                        `
+                        : "";
+
+                    return `
+                        <div class="mtg-panel rounded-2xl p-5 space-y-4">
+                            <div class="flex items-center justify-between border-b border-amber-500/20 pb-3">
+                                <div>
+                                    <h3 class="font-mtg text-base font-bold text-amber-300">Pod ${podIdx + 1} (${podPlayers.length} joueurs)</h3>
+                                    <p class="text-xs text-stone-400">${podPlayers.map(p => escapeHtml(p.name)).join(" • ")}</p>
+                                </div>
+                                ${pod.submitted
+                                    ? `<span class="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">Validé</span>`
+                                    : `<span class="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-200">En cours</span>`
+                                }
+                            </div>
+
+                            ${editPodPlayersHtml}
+
                             <div>
-                                <label class="block text-xs font-semibold text-stone-400">
-                                    ${slotIdx + 1}${slotIdx === 0 ? "er" : "e"} à mourir <span class="text-amber-300">(${slotIdx} pt${slotIdx > 1 ? "s" : ""})</span>
+                                <label class="block text-xs font-semibold text-stone-300">
+                                    Vainqueur <span class="text-amber-300">(${winnerPts} pt${winnerPts > 1 ? "s" : ""})</span>
                                 </label>
                                 <select ${pod.submitted ? "disabled" : ""}
-                                        onchange="updatePodDraft('${escapeAttr(pod.id)}', 'elim_${slotIdx}', this.value)"
+                                        onchange="updatePodDraft('${escapeAttr(pod.id)}', 'winnerId', this.value)"
                                         class="mt-1 w-full rounded-xl border border-stone-700 bg-stone-900 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none disabled:opacity-60">
-                                    <option value="">-- Choisir un joueur --</option>
-                                    ${available.map(p => `<option value="${escapeAttr(p.id)}" ${p.id === currentVal ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
+                                    <option value="">-- Choisir le gagnant --</option>
+                                    ${podPlayers.map(p => `<option value="${escapeAttr(p.id)}" ${p.id === pod.winnerId ? "selected" : ""}>${escapeHtml(p.name)} (${escapeHtml(p.commander || "Precon")})</option>`).join("")}
                                 </select>
                             </div>
-                        `;
-                    }).join("");
 
-                return `
-                    <div class="mtg-panel rounded-2xl p-5 space-y-4">
-                        <div class="flex items-center justify-between border-b border-amber-500/20 pb-3">
-                            <div>
-                                <h3 class="font-mtg text-base font-bold text-amber-300">Pod ${podIdx + 1} (${podPlayers.length} joueurs)</h3>
-                                <p class="text-xs text-stone-400">${podPlayers.map(p => escapeHtml(p.name)).join(" • ")}</p>
+                            <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-stone-800 bg-stone-900/70 px-3.5 py-2.5 text-xs font-semibold text-amber-200">
+                                <input type="checkbox" ${pod.isComboSweep ? "checked" : ""} ${pod.submitted ? "disabled" : ""}
+                                       onchange="updatePodDraft('${escapeAttr(pod.id)}', 'isComboSweep', this.checked)"
+                                       class="h-4 w-4 accent-amber-400" />
+                                <span>Combo / Victoire sur table complète (tous les opposants encore en vie = +1 pt bonus)</span>
+                            </label>
+
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                ${elimSelectorsHtml}
                             </div>
-                            ${pod.submitted
-                                ? `<span class="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">Validé</span>`
-                                : `<span class="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-200">En cours</span>`
+
+                            ${!pod.submitted
+                                ? `<button type="button" onclick="submitPodResult('${escapeAttr(pod.id)}')" class="mtg-gold-btn w-full rounded-xl py-2.5 text-sm">Valider les points du pod</button>`
+                                : `<button type="button" onclick="cancelSubmittedMatch('${escapeAttr(pod.matchId || "")}', '${escapeAttr(pod.id)}')" class="w-full rounded-xl border border-rose-500/40 bg-rose-950/50 py-2 text-xs sm:text-sm font-semibold text-rose-200 hover:bg-rose-900/60">Annuler la partie validée</button>`
                             }
                         </div>
+                    `;
+                }).join("");
+            }
 
-                        <div>
-                            <label class="block text-xs font-semibold text-stone-300">
-                                Vainqueur <span class="text-amber-300">(${winnerPts} pt${winnerPts > 1 ? "s" : ""})</span>
-                            </label>
-                            <select ${pod.submitted ? "disabled" : ""}
-                                    onchange="updatePodDraft('${escapeAttr(pod.id)}', 'winnerId', this.value)"
-                                    class="mt-1 w-full rounded-xl border border-stone-700 bg-stone-900 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none disabled:opacity-60">
-                                <option value="">-- Choisir le gagnant --</option>
-                                ${podPlayers.map(p => `<option value="${escapeAttr(p.id)}" ${p.id === pod.winnerId ? "selected" : ""}>${escapeHtml(p.name)} (${escapeHtml(p.commander || "Precon")})</option>`).join("")}
-                            </select>
+            if (historyEl) {
+                const matches = Array.isArray(state.matchHistory) ? state.matchHistory : [];
+                if (matches.length === 0) {
+                    historyEl.innerHTML = `<div class="py-4 text-center text-xs text-stone-400">Aucune partie validée pour le moment.</div>`;
+                } else {
+                    historyEl.innerHTML = matches.map(m => `
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-stone-800 bg-stone-900/75 px-4 py-3">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="rounded bg-amber-500/15 border border-amber-400/30 px-2 py-0.5 text-[11px] font-bold text-amber-200">Semaine ${Number(m.week) || 1}</span>
+                                    <span class="font-bold text-sm text-white">Victoire : ${escapeHtml(m.winnerName || "—")}</span>
+                                    ${m.isComboSweep ? `<span class="rounded bg-purple-500/15 border border-purple-400/30 px-2 py-0.5 text-[10px] font-semibold text-purple-200">Combo / Table complète</span>` : ""}
+                                </div>
+                                <div class="mt-1 text-xs text-stone-400">
+                                    ${(m.results || []).map(r => `${escapeHtml(r.playerName)} (${r.points} pt${r.points > 1 ? "s" : ""})`).join(" • ")}
+                                </div>
+                            </div>
+                            <button type="button" onclick="cancelSubmittedMatch('${escapeAttr(m.id)}', '${escapeAttr(m.podId || "")}')"
+                                    class="shrink-0 self-start sm:self-center rounded-xl border border-rose-500/40 bg-rose-950/50 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-900/60">
+                                Annuler la partie
+                            </button>
                         </div>
-
-                        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-stone-800 bg-stone-900/70 px-3.5 py-2.5 text-xs font-semibold text-amber-200">
-                            <input type="checkbox" ${pod.isComboSweep ? "checked" : ""} ${pod.submitted ? "disabled" : ""}
-                                   onchange="updatePodDraft('${escapeAttr(pod.id)}', 'isComboSweep', this.checked)"
-                                   class="h-4 w-4 accent-amber-400" />
-                            <span>Combo / Victoire sur table complète (tous les opposants encore en vie = +1 pt bonus)</span>
-                        </label>
-
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            ${elimSelectorsHtml}
-                        </div>
-
-                        ${!pod.submitted
-                            ? `<button type="button" onclick="submitPodResult('${escapeAttr(pod.id)}')" class="mtg-gold-btn w-full rounded-xl py-2.5 text-sm">Valider les points du pod</button>`
-                            : ""
-                        }
-                    </div>
-                `;
-            }).join("");
+                    `).join("");
+                }
+            }
         }
 
-        // --- Statistiques (Admin) ---
+        // --- Statistiques ---
         function renderStats() {
-            if (!isAdmin()) return;
             const highlightsEl = document.getElementById("stats-highlights");
             const tbody = document.getElementById("stats-decks-tbody");
             if (!highlightsEl || !tbody) return;
@@ -2395,12 +2711,127 @@
         }
 
         // --- Paramètres & Données (Admin) ---
+        function renderAdminPlayersList() {
+            if (!isAdmin()) return;
+            const listEl = document.getElementById("admin-players-list");
+            const countEl = document.getElementById("admin-players-count");
+            if (!listEl) return;
+
+            if (countEl) {
+                countEl.textContent = `${state.players.length} joueur${state.players.length > 1 ? "s" : ""}`;
+            }
+
+            if (state.players.length === 0) {
+                listEl.innerHTML = `<div class="py-8 text-center text-xs text-stone-400">Aucun joueur inscrit dans la ligue.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = state.players.map(p => `
+                <div class="flex items-center justify-between gap-3 rounded-xl border border-stone-800 bg-stone-900/75 px-3.5 py-2.5">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-sm text-white truncate">${escapeHtml(p.name)}</span>
+                            <span class="rounded bg-stone-800 px-2 py-0.5 text-[10px] font-semibold text-stone-300">@${escapeHtml(p.username)}</span>
+                        </div>
+                        <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-stone-400">
+                            <span class="text-amber-200/90 font-medium truncate">${escapeHtml(p.commander || "—")}</span>
+                            <span>•</span>
+                            <span class="truncate">${escapeHtml(p.preconName || "Precon")}</span>
+                        </div>
+                    </div>
+                    <button type="button" onclick="confirmAdminDeletePlayer('${escapeAttr(p.id)}')"
+                            class="shrink-0 rounded-xl border border-rose-500/40 bg-rose-950/50 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-900/60">
+                        Supprimer
+                    </button>
+                </div>
+            `).join("");
+        }
+
+        function handleAdminAddPlayer(event) {
+            event.preventDefault();
+            if (!isAdmin()) return;
+
+            const username = document.getElementById("admin-player-username").value.trim().toLowerCase();
+            const name = document.getElementById("admin-player-name").value.trim();
+            const password = document.getElementById("admin-player-password").value;
+            const commander = document.getElementById("admin-commander").value.trim();
+            const preconName = document.getElementById("admin-precon").value.trim();
+            const searchInput = document.getElementById("admin-precon-search");
+
+            if (!username || !name || !password || !commander || !preconName) {
+                showBanner("Merci de remplir tous les champs du joueur.", "error");
+                return;
+            }
+            if (username === "admin" || state.players.some(p => String(p.username).toLowerCase() === username)) {
+                showBanner("Cet identifiant est déjà utilisé.", "error");
+                return;
+            }
+
+            const newPlayer = {
+                id: "p_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+                username,
+                name,
+                password,
+                commander,
+                preconName,
+                colorIdentity: [],
+                points: 0,
+                matchesPlayed: 0,
+                wins: 0,
+                spentBudget: 0,
+                decklist: buildDecklistFromPreconData(searchInput?.dataset?.loadedDeckJson, commander, preconName),
+                swapPool: []
+            };
+
+            state.players.push(newPlayer);
+            state.selectedPodPlayerIds.push(newPlayer.id);
+            saveState();
+
+            event.target.reset();
+            if (searchInput) searchInput.dataset.loadedDeckJson = "";
+            const resultsEl = document.getElementById("admin-precon-results");
+            if (resultsEl) resultsEl.classList.add("hidden");
+
+            enrichDeckCardsMetadata(newPlayer.decklist, () => renderAll());
+            renderAll();
+            showBanner(`Joueur ${newPlayer.name} ajouté à la ligue.`, "success");
+        }
+
+        function confirmAdminDeletePlayer(playerId) {
+            if (!isAdmin()) return;
+            const player = state.players.find(p => p.id === playerId);
+            if (!player) return;
+
+            requestConfirmation(
+                "Supprimer le joueur",
+                `Supprimer définitivement ${player.name} (@${player.username}) ainsi que son deck et ses points de la ligue ?`,
+                () => {
+                    state.players = state.players.filter(p => p.id !== playerId);
+                    state.selectedPodPlayerIds = state.selectedPodPlayerIds.filter(id => id !== playerId);
+                    state.pods = state.pods
+                        .map(pod => ({
+                            ...pod,
+                            playerIds: (pod.playerIds || []).filter(id => id !== playerId),
+                            eliminatedOrder: (pod.eliminatedOrder || []).filter(id => id !== playerId),
+                            winnerId: pod.winnerId === playerId ? "" : pod.winnerId
+                        }))
+                        .filter(pod => pod.playerIds.length > 0);
+                    saveState();
+                    renderAll();
+                    showBanner(`Joueur ${player.name} supprimé.`, "info");
+                }
+            );
+        }
+
         function renderSettings() {
             if (!isAdmin()) return;
             const startInput = document.getElementById("setting-starting-budget");
             const weeklyInput = document.getElementById("setting-weekly-budget");
+            const cardLimitInput = document.getElementById("setting-weekly-card-limit");
             if (startInput) startInput.value = Number(state.settings.startingBudget ?? 15);
             if (weeklyInput) weeklyInput.value = Number(state.settings.weeklyBudget ?? 10);
+            if (cardLimitInput) cardLimitInput.value = Number(state.settings.weeklyCardLimit ?? 0);
+            renderAdminPlayersList();
         }
 
         function saveLeagueSettings(event) {
@@ -2408,15 +2839,20 @@
             if (!isAdmin()) return;
             const startingBudget = Number(document.getElementById("setting-starting-budget").value);
             const weeklyBudget = Number(document.getElementById("setting-weekly-budget").value);
-            if (Number.isNaN(startingBudget) || Number.isNaN(weeklyBudget) || startingBudget < 0 || weeklyBudget < 0) {
-                showBanner("Valeurs de budget invalides.", "error");
+            const weeklyCardLimit = Math.floor(Number(document.getElementById("setting-weekly-card-limit").value));
+            if (
+                Number.isNaN(startingBudget) || Number.isNaN(weeklyBudget) || Number.isNaN(weeklyCardLimit) ||
+                startingBudget < 0 || weeklyBudget < 0 || weeklyCardLimit < 0
+            ) {
+                showBanner("Valeurs de paramètres invalides.", "error");
                 return;
             }
             state.settings.startingBudget = startingBudget;
             state.settings.weeklyBudget = weeklyBudget;
+            state.settings.weeklyCardLimit = weeklyCardLimit;
             saveState();
             renderAll();
-            showBanner("Paramètres de budget enregistrés.", "success");
+            showBanner("Paramètres de la ligue enregistrés.", "success");
         }
 
         function exportLeagueJson() {
@@ -2443,6 +2879,7 @@
                         settings: {
                             startingBudget: Number(parsed.settings?.startingBudget ?? 15),
                             weeklyBudget: Number(parsed.settings?.weeklyBudget ?? 10),
+                            weeklyCardLimit: Number(parsed.settings?.weeklyCardLimit ?? 0),
                             currentWeek: Number(parsed.settings?.currentWeek ?? 1)
                         },
                         players: Array.isArray(parsed.players) ? parsed.players : [],
@@ -2468,7 +2905,7 @@
                 "Supprimer tous les joueurs, pods et scores de la ligue ? Cette action est irréversible.",
                 () => {
                     state = {
-                        settings: { startingBudget: 15, weeklyBudget: 10, currentWeek: 1 },
+                        settings: { startingBudget: 15, weeklyBudget: 10, weeklyCardLimit: 0, currentWeek: 1 },
                         players: [],
                         pods: [],
                         matchHistory: [],
@@ -2493,6 +2930,7 @@
             }
 
             renderStandings();
+            renderStats();
             if (!isAdmin()) {
                 renderDeckManager();
             }
@@ -2500,14 +2938,13 @@
                 if (p.commander && (!Array.isArray(p.colorIdentity) || p.colorIdentity.length === 0)) {
                     syncCommanderColorIdentity(p, () => {
                         renderStandings();
+                        renderStats();
                         if (!isAdmin()) renderDeckManager();
-                        if (isAdmin()) renderStats();
                     });
                 }
             });
             if (isAdmin()) {
                 renderPods();
-                renderStats();
                 renderSettings();
             }
         }
@@ -2577,10 +3014,17 @@
         window.togglePodPlayerAttendance = togglePodPlayerAttendance;
         window.selectAllPodPlayers = selectAllPodPlayers;
         window.generatePods = generatePods;
+        window.createManualPod = createManualPod;
+        window.removePlayerFromPod = removePlayerFromPod;
+        window.addPlayerToPod = addPlayerToPod;
+        window.deleteDraftPod = deleteDraftPod;
         window.advanceWeek = advanceWeek;
         window.updatePodDraft = updatePodDraft;
         window.submitPodResult = submitPodResult;
+        window.cancelSubmittedMatch = cancelSubmittedMatch;
         window.saveLeagueSettings = saveLeagueSettings;
+        window.handleAdminAddPlayer = handleAdminAddPlayer;
+        window.confirmAdminDeletePlayer = confirmAdminDeletePlayer;
         window.exportLeagueJson = exportLeagueJson;
         window.importLeagueJson = importLeagueJson;
         window.resetLeagueData = resetLeagueData;
